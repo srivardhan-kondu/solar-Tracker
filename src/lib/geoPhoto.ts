@@ -17,9 +17,9 @@ export const formatGeo = (g: GeoTag) =>
 export const STATE_NAME = 'Andhra Pradesh';
 
 /** The consumer's address from the consumer list, for printing on photos */
-export const consumerAddress = (c?: { village?: string; mandal?: string; district?: string }) =>
+export const consumerAddress = (c?: { village?: string; mandal?: string; district?: string; state?: string }) =>
   c
-    ? [c.village, c.mandal && `${c.mandal} Mandal`, c.district && `${c.district} District`, STATE_NAME].filter(Boolean).join(', ')
+    ? [c.village, c.mandal && `${c.mandal} Mandal`, c.district && `${c.district} District`, c.state || STATE_NAME].filter(Boolean).join(', ')
     : undefined;
 
 /** Distance in metres between two points on the earth */

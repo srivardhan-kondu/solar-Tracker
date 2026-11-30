@@ -986,4 +986,14 @@ export const TE: Record<string, string> = {
   'Please type the name on the Aadhaar card.': 'ఆధార్ కార్డుపై ఉన్న పేరు టైప్ చేయండి.',
   'The alternate mobile number is not right. Type 10 digits (starting with 6, 7, 8 or 9), or leave it empty.': 'ఇంకో మొబైల్ నంబర్ సరిగ్గా లేదు. 10 అంకెలు (6, 7, 8 లేదా 9 తో మొదలయ్యేది) టైప్ చేయండి, లేదా ఖాళీగా వదిలేయండి.',
   'The alternate mobile number is the same as the mobile number. Type a different one, or leave it empty.': 'ఇంకో మొబైల్ నంబర్ మొదటి నంబర్ లాగానే ఉంది. వేరే నంబర్ టైప్ చేయండి, లేదా ఖాళీగా వదిలేయండి.',
+  // State → District → Mandal → Village lists, photos after the address, required stars
+  'Others (type it)': 'ఇతరాలు (టైప్ చేయండి)',
+  'Loading the list of districts, mandals and villages…': 'జిల్లాలు, మండలాలు, గ్రామాల జాబితా లోడ్ అవుతోంది…',
+  'Could not load the list of villages. Check the internet and try again, or type the names below.': 'గ్రామాల జాబితా లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి, లేదా కింద పేర్లు టైప్ చేయండి.',
+  'Choose the state, district, mandal and village (5) first. The address is printed on every photo.': 'ముందు రాష్ట్రం, జిల్లా, మండలం, గ్రామం (5) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
+  'Please fill in all the fields marked *.': '* గుర్తు ఉన్న అన్ని వివరాలు నింపండి.',
+  'must be filled in': 'తప్పనిసరిగా నింపాలి',
+  'Please choose the district.': 'జిల్లా ఎంచుకోండి.',
+  'Please choose the mandal.': 'మండలం ఎంచుకోండి.',
+  'Please choose the village.': 'గ్రామం ఎంచుకోండి.',
 };

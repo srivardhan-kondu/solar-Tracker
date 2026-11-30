@@ -17,7 +17,8 @@ import {
 import { noTranslate, useLang } from '@/i18n/LanguageContext';
 import { useApp } from '@/context/AppContext';
 import { isOfficeRole } from '@/lib/access';
-import { Consumer, SiteSurvey, SurveyPhoto, Village } from '@/types';
+import { Consumer, SiteSurvey, SurveyPhoto } from '@/types';
+import { DEFAULT_STATE, INDIAN_STATES, PlaceTree, loadPlaces, statesWithList } from '@/lib/places';
 import { aadhaarDigits, formatAadhaar, isValidAadhaar } from '@/lib/aadhaar';
 import {
   MAX_EXTRA_PHOTOS,
@@ -34,7 +35,7 @@ import {
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import { CameraCapture } from '@/components/camera/CameraCapture';
 import { PhotoVerification } from '@/components/camera/PhotoVerification';
-import { STATE_NAME, consumerAddress, formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
+import { consumerAddress, formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
 import { villagesOf } from '@/lib/workArea';
 import { ConsentSection } from './ConsentForm';
 import { DecisionBadge, LabelledPhoto, ReopenedNotice, ReopenSurveyControl, SurveySummary } from './SurveySummary';
@@ -198,14 +199,16 @@ const ChoiceGrid = <V extends string>({
 const fieldCls = 'w-full px-4 py-3 bg-white border-2 rounded-xl text-base';
 
 /** One numbered question */
-const SubPart: React.FC<{ num?: number; title: string; done: boolean; optional?: boolean; hint?: string; children: React.ReactNode }> = ({
-  num,
-  title,
-  done,
-  optional,
-  hint,
-  children,
-}) => {
+const SubPart: React.FC<{
+  num?: number;
+  title: string;
+  done: boolean;
+  /** Show a red star: must be filled in */
+  required?: boolean;
+  optional?: boolean;
+  hint?: string;
+  children: React.ReactNode;
+}> = ({ num, title, done, required, optional, hint, children }) => {
   const { t } = useLang();
   return (
     <div className="space-y-3 pt-5 border-t border-slate-200 first:pt-0 first:border-t-0">
@@ -221,7 +224,10 @@ const SubPart: React.FC<{ num?: number; title: string; done: boolean; optional?:
             </span>
           )}
           <div>
-            <h4 className="text-base font-bold text-slate-900">{title}</h4>
+            <h4 className="text-base font-bold text-slate-900">
+              {title}
+              {required && <Req />}
+            </h4>
             {hint && <p className="text-sm text-slate-600 mt-0.5">{hint}</p>}
           </div>
         </div>
@@ -349,7 +355,10 @@ const useSurveyQuestions = ({
 
   const aadhaarNumberInput = (
     <label className="block space-y-1.5">
-      <span className="text-base font-bold text-slate-800">{t('Aadhaar number (12 digits)')}</span>
+      <span className="text-base font-bold text-slate-800">
+        {t('Aadhaar number (12 digits)')}
+        <Req />
+      </span>
       <input
         type="text"
         inputMode="numeric"
@@ -371,11 +380,17 @@ const useSurveyQuestions = ({
   const aadhaarPhotos = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div className="space-y-2">
-        <div className="text-sm font-bold text-slate-700">{t('Front')}</div>
+        <div className="text-sm font-bold text-slate-700">
+          {t('Front')}
+          <Req />
+        </div>
         {singlePhoto('aadhaarPhoto', 'Aadhaar card (front)')}
       </div>
       <div className="space-y-2">
-        <div className="text-sm font-bold text-slate-700">{t('Back')}</div>
+        <div className="text-sm font-bold text-slate-700">
+          {t('Back')}
+          <Req />
+        </div>
         {singlePhoto('aadhaarBackPhoto', 'Aadhaar card (back)')}
       </div>
     </div>
@@ -503,6 +518,7 @@ const SurveyFields: React.FC<Parameters<typeof useSurveyQuestions>[0]> = (props)
   return (
     <div className="space-y-5">
       <SubPart
+        required
         title={t('Aadhaar card')}
         done={q.done.aadhaarNumber && q.done.aadhaarPhotos}
         hint={t('Type the Aadhaar number, then take photos of the front and the back of the card.')}
@@ -510,16 +526,16 @@ const SurveyFields: React.FC<Parameters<typeof useSurveyQuestions>[0]> = (props)
         <div className="max-w-sm">{q.aadhaarNumberInput}</div>
         {q.aadhaarPhotos}
       </SubPart>
-      <SubPart title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
+      <SubPart required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
         {q.bill}
       </SubPart>
-      <SubPart title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
+      <SubPart required title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
         {q.roof}
       </SubPart>
-      <SubPart title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
+      <SubPart required title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
         {q.shade}
       </SubPart>
-      <SubPart title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
+      <SubPart required title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
         {q.decision}
       </SubPart>
     </div>
@@ -528,103 +544,144 @@ const SurveyFields: React.FC<Parameters<typeof useSurveyQuestions>[0]> = (props)
 
 /* ---------- Where the home is: State, District, Mandal, Village ---------- */
 
-const OTHER = '__other__';
-const NONE = '—';
+const OTHERS = '__others__';
 
 /**
  * The installer's choice. `other` is the level from which they type instead of choosing
- * (only when the village check is on hold, for places the office has not added yet).
+ * ("Others", for a place missing from the list). States without a list are typed in full.
  */
 interface PlaceChoice {
+  state: string;
   district: string;
   mandal: string;
-  villageId: string;
   village: string;
   other: '' | 'district' | 'mandal' | 'village';
 }
-const noPlace: PlaceChoice = { district: '', mandal: '', villageId: '', village: '', other: '' };
+const noPlace: PlaceChoice = { state: DEFAULT_STATE, district: '', mandal: '', village: '', other: '' };
 
-const districtOf = (v: Village) => v.district?.trim() || NONE;
-const mandalOf = (v: Village) => v.mandal?.trim() || NONE;
-const uniqueSorted = (xs: string[]) => Array.from(new Set(xs)).sort((a, b) => a.localeCompare(b));
+const placeComplete = (p: PlaceChoice) => !!(p.state.trim() && p.district.trim() && p.mandal.trim() && p.village.trim());
+const placeText = (p: PlaceChoice) => ({ state: p.state.trim(), district: p.district.trim(), mandal: p.mandal.trim(), village: p.village.trim() });
 
-/** The village, mandal and district names the choice comes to */
-const resolvePlace = (p: PlaceChoice, pool: Village[]) => {
-  if (p.other) return { district: p.district.trim(), mandal: p.mandal.trim(), village: p.village.trim(), villageId: '' };
-  const v = pool.find((x) => x.id === p.villageId);
-  return v
-    ? { district: v.district?.trim() ?? '', mandal: v.mandal?.trim() ?? '', village: v.name, villageId: v.id }
-    : { district: '', mandal: '', village: '', villageId: '' };
+/** The district → mandal → village list for a state, loaded when the state is chosen */
+const usePlaceTree = (state: string) => {
+  const [tree, setTree] = useState<PlaceTree | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'none' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setTree(null);
+    if (!statesWithList.includes(state)) {
+      setStatus('none');
+      return;
+    }
+    setStatus('loading');
+    loadPlaces(state)
+      .then((t) => {
+        if (cancelled) return;
+        setTree(t);
+        setStatus(t ? 'ready' : 'none');
+      })
+      .catch(() => !cancelled && setStatus('failed'));
+    return () => {
+      cancelled = true;
+    };
+  }, [state, attempt]);
+  return { tree, status, retry: () => setAttempt((n) => n + 1) };
 };
 
-const PlacePicker: React.FC<{
-  pool: Village[];
-  allowOther: boolean;
-  value: PlaceChoice;
-  onChange: (p: PlaceChoice) => void;
-  errorField?: string;
-}> = ({ pool, allowOther, value: p, onChange, errorField }) => {
+/** Red star after a label: this must be filled in */
+const Req: React.FC = () => (
+  <span className="text-red-600 font-bold" aria-hidden="true">
+    {' '}*
+  </span>
+);
+
+const PlacePicker: React.FC<{ value: PlaceChoice; onChange: (p: PlaceChoice) => void; errorField?: string }> = ({ value: p, onChange, errorField }) => {
   const { t } = useLang();
+  const { tree, status, retry } = usePlaceTree(p.state);
   const border = (f: string) => (errorField === f ? 'border-red-400' : 'border-slate-300');
-  const otherOption = allowOther && <option value={OTHER}>{t('Not in the list (type it)')}</option>;
-  const districts = uniqueSorted(pool.map(districtOf));
-  const mandals = uniqueSorted(pool.filter((v) => districtOf(v) === p.district).map(mandalOf));
-  const villageList = pool
-    .filter((v) => districtOf(v) === p.district && mandalOf(v) === p.mandal)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const typing = (level: 'district' | 'mandal' | 'village') =>
-    p.other === 'district' || (p.other === 'mandal' && level !== 'district') || (p.other === 'village' && level === 'village');
-  const text = (level: 'district' | 'mandal' | 'village', label: string) => (
+  const listed = status === 'ready' && tree ? tree : null;
+  // From which level the names are typed
+  const from = listed ? p.other : 'district';
+  const typed = (level: 'district' | 'mandal' | 'village') =>
+    from === 'district' || (from === 'mandal' && level !== 'district') || (from === 'village' && level === 'village');
+  const others = <option value={OTHERS}>{t('Others (type it)')}</option>;
+  const text = (level: 'district' | 'mandal' | 'village', placeholder: string) => (
     <input
       value={p[level]}
       onChange={(e) => onChange({ ...p, [level]: e.target.value })}
       autoComplete="off"
-      placeholder={t(label)}
+      placeholder={t(placeholder)}
       className={`${fieldCls} ${border(level)}`}
     />
   );
+  const label = (s: string) => (
+    <span className="text-base font-bold text-slate-800">
+      {t(s)}
+      <Req />
+    </span>
+  );
+  const mandals = listed && p.district && p.other !== 'district' ? Object.keys(listed[p.district] ?? {}) : [];
+  const villageNames = listed && p.district && p.mandal && !p.other ? listed[p.district]?.[p.mandal] ?? [] : [];
+  const villageNamesWhileTyping = listed && p.other === 'village' ? listed[p.district]?.[p.mandal] ?? [] : [];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <label className="block space-y-1.5">
-        <span className="text-base font-bold text-slate-800">{t('State')}</span>
-        <select value={STATE_NAME} onChange={() => undefined} className={`${fieldCls} border-slate-300`}>
-          <option value={STATE_NAME}>{STATE_NAME}</option>
-        </select>
-      </label>
+    <div className="space-y-3">
+      {status === 'loading' && <div className="text-sm text-slate-600">{t('Loading the list of districts, mandals and villages…')}</div>}
+      {status === 'failed' && (
+        <div className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          {t('Could not load the list of villages. Check the internet and try again, or type the names below.')}
+          <button type="button" onClick={retry} className="underline font-semibold">
+            {t('Try again')}
+          </button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label className="block space-y-1.5">
+          {label('State')}
+          <select value={p.state} onChange={(e) => onChange({ ...noPlace, state: e.target.value })} className={`${fieldCls} border-slate-300`}>
+            {INDIAN_STATES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
 
-      <label className="block space-y-1.5">
-        <span className="text-base font-bold text-slate-800">{t('District')}</span>
-        <select
-          value={p.other === 'district' ? OTHER : p.district}
-          onChange={(e) => onChange(e.target.value === OTHER ? { ...noPlace, other: 'district' } : { ...noPlace, district: e.target.value })}
-          className={`${fieldCls} ${border('district')}`}
-        >
-          <option value="">{t('Choose district')}</option>
-          {districts.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-          {otherOption}
-        </select>
-        {typing('district') && text('district', 'Type the district')}
-      </label>
-
-      <label className="block space-y-1.5">
-        <span className="text-base font-bold text-slate-800">{t('Mandal')}</span>
-        {p.other === 'district' ? (
-          text('mandal', 'Type the mandal')
-        ) : (
-          <>
+        <label className="block space-y-1.5">
+          {label('District')}
+          {listed && (
             <select
-              value={p.other === 'mandal' ? OTHER : p.mandal}
+              value={p.other === 'district' ? OTHERS : p.district}
+              onChange={(e) =>
+                onChange(e.target.value === OTHERS ? { ...noPlace, state: p.state, other: 'district' } : { ...noPlace, state: p.state, district: e.target.value })
+              }
+              className={`${fieldCls} ${border('district')}`}
+            >
+              <option value="">{t('Choose district')}</option>
+              {Object.keys(listed).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+              {others}
+            </select>
+          )}
+          {typed('district') && text('district', 'Type the district')}
+        </label>
+
+        <label className="block space-y-1.5">
+          {label('Mandal')}
+          {listed && from !== 'district' && (
+            <select
+              value={p.other === 'mandal' ? OTHERS : p.mandal}
               disabled={!p.district}
               onChange={(e) =>
                 onChange(
-                  e.target.value === OTHER
-                    ? { ...noPlace, district: p.district, other: 'mandal' }
-                    : { ...noPlace, district: p.district, mandal: e.target.value }
+                  e.target.value === OTHERS
+                    ? { ...noPlace, state: p.state, district: p.district, other: 'mandal' }
+                    : { ...noPlace, state: p.state, district: p.district, mandal: e.target.value }
                 )
               }
               className={`${fieldCls} ${border('mandal')} disabled:bg-slate-100`}
@@ -635,43 +692,35 @@ const PlacePicker: React.FC<{
                   {m}
                 </option>
               ))}
-              {otherOption}
+              {others}
             </select>
-            {typing('mandal') && text('mandal', 'Type the mandal')}
-          </>
-        )}
-      </label>
+          )}
+          {typed('mandal') && text('mandal', 'Type the mandal')}
+        </label>
 
-      <label className="block space-y-1.5">
-        <span className="text-base font-bold text-slate-800">{t('Village')}</span>
-        {p.other === 'district' || p.other === 'mandal' ? (
-          text('village', 'Type the village')
-        ) : (
-          <>
+        <label className="block space-y-1.5">
+          {label('Village')}
+          {listed && from !== 'district' && from !== 'mandal' && (
             <select
-              value={p.other === 'village' ? OTHER : p.villageId}
+              value={p.other === 'village' ? OTHERS : p.village}
               disabled={!p.mandal}
               onChange={(e) =>
-                onChange(
-                  e.target.value === OTHER
-                    ? { ...p, villageId: '', village: '', other: 'village' }
-                    : { ...p, villageId: e.target.value, village: pool.find((v) => v.id === e.target.value)?.name ?? '', other: '' }
-                )
+                onChange(e.target.value === OTHERS ? { ...p, village: '', other: 'village' } : { ...p, village: e.target.value, other: '' })
               }
-              className={`${fieldCls} ${border(allowOther ? 'village' : 'villageId')} disabled:bg-slate-100`}
+              className={`${fieldCls} ${border('village')} disabled:bg-slate-100`}
             >
               <option value="">{p.mandal ? t('Choose village') : t('Choose the mandal first')}</option>
-              {villageList.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
+              {(p.other === 'village' ? villageNamesWhileTyping : villageNames).map((v) => (
+                <option key={v} value={v}>
+                  {v}
                 </option>
               ))}
-              {otherOption}
+              {others}
             </select>
-            {typing('village') && text('village', 'Type the village')}
-          </>
-        )}
-      </label>
+          )}
+          {typed('village') && text('village', 'Type the village')}
+        </label>
+      </div>
     </div>
   );
 };
@@ -691,7 +740,7 @@ const emptyParts = (userId: string, userName: string): SiteSurvey => ({
 });
 
 /** A New survey that is not saved yet stays on the phone, so a refresh or no internet loses nothing */
-const pendingKey = (userId: string) => `SOLAR_TRACKER_NEW_SURVEY_V2_${userId}`;
+const pendingKey = (userId: string) => `SOLAR_TRACKER_NEW_SURVEY_V3_${userId}`;
 interface PendingNewSurvey {
   number: string;
   name: string;
@@ -712,9 +761,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
 }) => {
   const { t } = useLang();
   const { startOwnSurvey, villages, currentUser, surveyVillageCheck } = useApp();
-  // Village check on: only the installer's own villages. On hold: any village, or type one not in the list.
-  const allowOther = !surveyVillageCheck;
-  const pool = allowOther ? villages : villagesOf(currentUser, villages);
+  // With the village check on, photos must be taken inside the installer's villages, so they need some first
+  const noVillages = surveyVillageCheck && !villagesOf(currentUser, villages).length;
   const [formOpen, setFormOpen] = useState(false);
   const [number, setNumber] = useState('');
   const [name, setName] = useState('');
@@ -761,21 +809,20 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     }
   }, [loaded, formOpen, number, name, mobile, alternateMobile, place, ula, parts, currentUser.id]);
 
-  const resolved = resolvePlace(place, pool);
-  const placeDone = !!(resolved.district && resolved.mandal && resolved.village) && (allowOther || !!resolved.villageId);
+  const placeDone = placeComplete(place);
   const stampNumber = number.trim().toUpperCase();
 
   const q = useSurveyQuestions({
     s: parts,
     update: (change) => setParts((p) => change(p)),
     stampNumber,
-    stampAddress: placeDone ? consumerAddress(resolved) : undefined,
+    stampAddress: placeDone ? consumerAddress(placeText(place)) : undefined,
     onOpenPhoto,
     // Every photo carries the consumer number, the address, and the latitude and longitude
     photosLockedReason: !stampNumber
       ? t('Type the consumer number (1) first. It is printed on every photo.')
       : !placeDone
-      ? t('Choose the district, mandal and village (7) first. The address is printed on every photo.')
+      ? t('Choose the state, district, mandal and village (5) first. The address is printed on every photo.')
       : undefined,
   });
 
@@ -815,17 +862,15 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       ? 'name'
       : !mobile.trim()
       ? 'mobile'
-      : !resolved.district
+      : !place.district.trim()
       ? 'district'
-      : !resolved.mandal
+      : !place.mandal.trim()
       ? 'mandal'
-      : !resolved.village || (!allowOther && !resolved.villageId)
-      ? allowOther
-        ? 'village'
-        : 'villageId'
+      : !place.village.trim()
+      ? 'village'
       : null;
     if (missing) {
-      setError({ message: t('Please fill in the consumer number, name, mobile number, district, mandal and village.'), field: missing });
+      setError({ message: t('Please fill in all the fields marked *.'), field: missing });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -837,10 +882,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         name,
         mobile,
         alternateMobile,
-        villageId: allowOther ? '' : resolved.villageId,
-        village: resolved.village,
-        mandal: resolved.mandal,
-        district: resolved.district,
+        ...placeText(place),
         ula,
       },
       parts
@@ -871,7 +913,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     );
   }
 
-  if (!allowOther && !pool.length) {
+  if (noVillages) {
     return (
       <div className="bg-white rounded-2xl border-2 border-amber-300 p-5 space-y-3" role="alert">
         <div className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -902,6 +944,9 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           {t('New survey')}
         </h2>
         <p className="text-sm text-slate-600 mt-0.5">{t('Fill in everything from top to bottom. Your work is kept on this phone until you save.')}</p>
+        <p className="text-sm text-slate-600 mt-0.5">
+          <span className="text-red-600 font-bold">*</span> {t('must be filled in')}
+        </p>
       </div>
 
       {error && (
@@ -921,7 +966,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       )}
 
       <div className="space-y-5">
-        <SubPart num={1} title={t('Consumer number')} done={!!number.trim()} hint={t('From the electricity bill.')}>
+        <SubPart num={1} required title={t('Consumer number')} done={!!number.trim()} hint={t('From the electricity bill.')}>
           <input
             value={number}
             onChange={(e) => setNumber(e.target.value)}
@@ -935,22 +980,16 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         <SubPart num={2} title={t('Aadhaar card details')} done={!!name.trim() && q.done.aadhaarNumber}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
-              <span className="text-base font-bold text-slate-800">{t('Name on the Aadhaar card')}</span>
+              <span className="text-base font-bold text-slate-800">{t('Name on the Aadhaar card')}
+                <Req />
+              </span>
               <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" className={`${fieldCls} ${border('name')}`} />
             </label>
             {q.aadhaarNumberInput}
           </div>
         </SubPart>
 
-        <SubPart num={3} title={t('Aadhaar card photos')} done={q.done.aadhaarPhotos} hint={t('Take one photo of the front and one of the back of the card.')}>
-          {q.aadhaarPhotos}
-        </SubPart>
-
-        <SubPart num={4} title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
-          {q.bill}
-        </SubPart>
-
-        <SubPart num={5} title={t('Mobile number')} done={!!mobile.trim()}>
+        <SubPart num={3} required title={t('Mobile number')} done={!!mobile.trim()}>
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -961,7 +1000,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={6} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
+        <SubPart num={4} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
           <input
             value={alternateMobile}
             onChange={(e) => setAlternateMobile(e.target.value)}
@@ -972,8 +1011,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={7} title={t('Where is the home?')} done={placeDone}>
-          <PlacePicker pool={pool} allowOther={allowOther} value={place} onChange={setPlace} errorField={error?.field} />
+        <SubPart num={5} title={t('Where is the home?')} done={placeDone}>
+          <PlacePicker value={place} onChange={setPlace} errorField={error?.field} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
             <label className="block space-y-1.5">
               <span className="text-base font-bold text-slate-800">{t('Application (ULA) number')}</span>
@@ -988,15 +1027,23 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           </div>
         </SubPart>
 
-        <SubPart num={8} title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
+        <SubPart num={6} required title={t('Aadhaar card photos')} done={q.done.aadhaarPhotos} hint={t('Take one photo of the front and one of the back of the card.')}>
+          {q.aadhaarPhotos}
+        </SubPart>
+
+        <SubPart num={7} required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
+          {q.bill}
+        </SubPart>
+
+        <SubPart num={8} required title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
           {q.roof}
         </SubPart>
 
-        <SubPart num={9} title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
+        <SubPart num={9} required title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
           {q.shade}
         </SubPart>
 
-        <SubPart num={10} title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
+        <SubPart num={10} required title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
           {q.decision}
         </SubPart>
       </div>

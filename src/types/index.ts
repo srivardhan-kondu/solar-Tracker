@@ -103,6 +103,8 @@ export interface Consumer {
   mobile: string;
   /** A second number to reach the consumer, given during a New survey */
   alternateMobile?: string;
+  /** Missing on older homes: they are all in Andhra Pradesh */
+  state?: string;
   village: string;
   mandal: string;
   district: string;

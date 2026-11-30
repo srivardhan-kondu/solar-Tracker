@@ -135,9 +135,7 @@ export interface NewHomeDetails {
   mobile: string;
   /** Optional second number */
   alternateMobile: string;
-  /** One of the installer's approved villages (when the village check is on) */
-  villageId: string;
-  /** Typed by the installer when the village check is on hold */
+  state: string;
   village: string;
   mandal: string;
   district: string;

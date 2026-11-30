@@ -41,9 +41,8 @@ export const readFor = async (user: User): Promise<AllData> => {
     installations: forMine(all.installations),
     surveys: forMine(all.surveys),
     exceptions: forMine(all.exceptions),
-    // All villages: the New survey screen lists them by district and mandal. The phone checks
-    // photos only against the installer's own villages (villagesOf), and installers cannot change this list.
-    villages: all.villages,
+    // Only their own villages, so the phone can check where it is
+    villages: all.villages.filter((v) => user.villageIds?.includes(v.id)),
     auditLogs: [],
     dcrRecords: [],
     serviceTickets: [],
@@ -259,9 +258,7 @@ export interface NewHomeDetails {
   mobile: string;
   /** Optional second number */
   alternateMobile: string;
-  /** One of the installer's approved villages (when the village check is on) */
-  villageId: string;
-  /** Typed by the installer when the village check is on hold */
+  state: string;
   village: string;
   mandal: string;
   district: string;
@@ -329,23 +326,16 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   const capacityKw = DEFAULT_CAPACITY_KW;
   const ula = details.ula.trim().slice(0, 60);
 
-  // Where the home is. Normally one of the installer's approved villages (survey photos must be taken there).
-  // With the village check on hold, the installer types the village, mandal and district.
+  // Where the home is: chosen from the State → District → Mandal → Village lists, or typed under "Others".
+  // With the village check on, the installer still needs approved villages: every photo must be taken inside them.
   const text = (s: string) => s.trim().replace(/\s+/g, ' ').slice(0, 80);
-  let place: { village: string; mandal: string; district: string; label: string };
-  if (surveyVillageCheck()) {
-    const mine = villagesOf(user, await allVillages());
-    if (!mine.length) return { problem: 'The office has not given you any villages yet. Ask them to add your villages first.' };
-    const v = mine.find((x) => x.id === details.villageId);
-    if (!v) return { problem: 'Please choose one of your villages.', field: 'villageId' };
-    place = { village: v.name, mandal: v.mandal ?? '', district: v.district ?? user.district ?? '', label: villageLabel(v) };
-  } else {
-    const [village, mandal, district] = [text(details.village), text(details.mandal), text(details.district)];
-    if (village.length < 2) return { problem: 'Please type the village name.', field: 'village' };
-    if (mandal.length < 2) return { problem: 'Please type the mandal.', field: 'mandal' };
-    if (district.length < 2) return { problem: 'Please type the district.', field: 'district' };
-    place = { village, mandal, district, label: `${village} (${mandal} mandal, ${district} district)` };
-  }
+  if (surveyVillageCheck() && !villagesOf(user, await allVillages()).length)
+    return { problem: 'The office has not given you any villages yet. Ask them to add your villages first.' };
+  const [state, district, mandal, village] = [text(details.state) || 'Andhra Pradesh', text(details.district), text(details.mandal), text(details.village)];
+  if (district.length < 2) return { problem: 'Please choose the district.', field: 'district' };
+  if (mandal.length < 2) return { problem: 'Please choose the mandal.', field: 'mandal' };
+  if (village.length < 2) return { problem: 'Please choose the village.', field: 'village' };
+  const place = { state, village, mandal, district, label: `${village} (${mandal} mandal, ${district} district, ${state})` };
 
   const home = await findHome(consumerNumber);
   if (home) {
@@ -361,7 +351,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
       ...(home.name?.trim() ? {} : { name }),
       ...(home.mobile?.trim() ? {} : { mobile }),
       ...(home.alternateMobile?.trim() || !alternateMobile ? {} : { alternateMobile }),
-      ...(home.village?.trim() ? {} : { village: place.village, mandal: place.mandal, district: place.district }),
+      ...(home.village?.trim() ? {} : { state: place.state, village: place.village, mandal: place.mandal, district: place.district }),
       ...(home.capacityKw > 0 ? {} : { capacityKw }),
       ...(home.ula?.trim() || !ula ? {} : { ula }),
     };
@@ -382,6 +372,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
     name,
     mobile,
     ...(alternateMobile ? { alternateMobile } : {}),
+    state: place.state,
     village: place.village,
     mandal: place.mandal,
     district: place.district,
