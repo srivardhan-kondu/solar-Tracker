@@ -8,6 +8,7 @@ import { useApp } from '@/context/AppContext';
 import { isOfficeRole } from '@/lib/access';
 import { SiteSurvey, SurveyPhoto } from '@/types';
 import { ROOF_TYPES, SHADE_LEVELS, reopenBlocker } from '@/lib/survey';
+import { formatAadhaar } from '@/lib/aadhaar';
 
 export interface LabelledPhoto {
   photo: SurveyPhoto;
@@ -17,8 +18,9 @@ export interface LabelledPhoto {
 
 /** Every survey photo with a plain label, in the order they were asked for */
 export const surveyPhotoList = (s: SiteSurvey): LabelledPhoto[] => [
+  ...(s.aadhaarPhoto ? [{ photo: s.aadhaarPhoto, label: 'Aadhaar card (front)' }] : []),
+  ...(s.aadhaarBackPhoto ? [{ photo: s.aadhaarBackPhoto, label: 'Aadhaar card (back)' }] : []),
   ...(s.billPhoto ? [{ photo: s.billPhoto, label: 'Electricity bill' }] : []),
-  ...(s.aadhaarPhoto ? [{ photo: s.aadhaarPhoto, label: 'Aadhaar card' }] : []),
   ...s.roofPhotos.map((photo, i) => ({ photo, label: 'Roof photo {n}', n: i + 1 })),
   ...s.surroundingsPhotos.map((photo, i) => ({ photo, label: 'Surroundings photo {n}', n: i + 1 })),
 ];
@@ -51,6 +53,7 @@ export const SurveySummary: React.FC<{
   const shade = SHADE_LEVELS.find((s) => s.value === survey.shadeLevel)?.label;
   const rows: [string, string][] = [
     ['Decision', ''],
+    ['Aadhaar number', survey.aadhaarNumber ? formatAadhaar(survey.aadhaarNumber) : survey.consent?.aadhaarLast4 ? `XXXX XXXX ${survey.consent.aadhaarLast4}` : '—'],
     ['Type of roof', roof ? t(roof) : '—'],
     ['Shade on the roof', shade ? t(shade) : '—'],
     ...(survey.decision === 'Feasible'

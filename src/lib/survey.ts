@@ -1,6 +1,7 @@
-import { Consumer, Installation, RoofType, ShadeLevel, SiteSurvey, SurveyConsent } from '@/types';
+import { Consumer, Installation, RoofType, ShadeLevel, SiteSurvey, SurveyConsent, SurveyPhoto } from '@/types';
 import { noTranslate, Translate } from '@/i18n/LanguageContext';
 import { hasGeo } from '@/lib/geoPhoto';
+import { isValidAadhaar } from '@/lib/aadhaar';
 
 export const ROOF_TYPES: { value: RoofType; label: string }[] = [
   { value: 'Concrete', label: 'Concrete roof' },
@@ -62,7 +63,10 @@ export const reopenBlocker = (
   return null;
 };
 
-/** The last 4 digits of the Aadhaar number are typed in the survey's first part (kept on the consent form) */
+/** The full Aadhaar number, typed in the survey's first part */
+export const hasAadhaarNumber = (s: Pick<SiteSurvey, 'aadhaarNumber'> | undefined) => isValidAadhaar(s?.aadhaarNumber);
+
+/** The last 4 digits printed on the consent form (taken from the survey's Aadhaar number) */
 export const hasAadhaarLast4 = (s: Pick<SiteSurvey, 'consent'> | undefined) => /^\d{4}$/.test(s?.consent?.aadhaarLast4 ?? '');
 
 /** The first part of the survey: Aadhaar, bill, roof, shade and the decision */
@@ -79,8 +83,10 @@ export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurve
   const newLast4 = !!last4 && last4 !== base.consent?.aadhaarLast4;
   return {
     ...base,
-    billPhoto: parts.billPhoto ?? base.billPhoto,
+    aadhaarNumber: parts.aadhaarNumber || base.aadhaarNumber,
     aadhaarPhoto: parts.aadhaarPhoto ?? base.aadhaarPhoto,
+    aadhaarBackPhoto: parts.aadhaarBackPhoto ?? base.aadhaarBackPhoto,
+    billPhoto: parts.billPhoto ?? base.billPhoto,
     roofType: parts.roofType ?? base.roofType,
     roofPhotos: parts.roofPhotos.length ? parts.roofPhotos : base.roofPhotos,
     shadeLevel: parts.shadeLevel ?? base.shadeLevel,
@@ -93,12 +99,17 @@ export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurve
   };
 };
 
+/** Every photo of a survey */
+export const surveyPhotos = (s: SiteSurvey) =>
+  [s.aadhaarPhoto, s.aadhaarBackPhoto, s.billPhoto, ...(s.roofPhotos ?? []), ...(s.surroundingsPhotos ?? [])].filter(Boolean) as SurveyPhoto[];
+
 /** Everything still needed before the survey can be sent. Empty list = ready. */
 export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTranslate): string[] => {
   if (!s) return [t('Survey not started')];
   const out: string[] = [];
-  if (!hasAadhaarLast4(s)) out.push(t('Aadhaar number: last 4 digits'));
-  if (!s.aadhaarPhoto) out.push(t('Aadhaar card photo'));
+  if (!hasAadhaarNumber(s)) out.push(t('Aadhaar number (12 digits)'));
+  if (!s.aadhaarPhoto) out.push(t('Aadhaar card photo (front)'));
+  if (!s.aadhaarBackPhoto) out.push(t('Aadhaar card photo (back)'));
   if (!s.billPhoto) out.push(t('Electricity bill photo'));
   if (!s.roofType) out.push(t('Type of roof'));
   if (s.roofPhotos.length === 0) out.push(t('At least 1 roof photo'));
@@ -108,7 +119,7 @@ export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTransl
   if (!s.decision) out.push(t('Your decision: Feasible or Not feasible'));
   if (s.decision === 'Not Feasible' && !s.decisionNote?.trim()) out.push(t('Reason why it is not feasible'));
   if (s.decision === 'Feasible') out.push(...consentMissing(s.consent, t));
-  const noGeo = [s.billPhoto, s.aadhaarPhoto, ...s.roofPhotos, ...s.surroundingsPhotos].filter((p) => p && !hasGeo(p)).length;
+  const noGeo = surveyPhotos(s).filter((p) => p && !hasGeo(p)).length;
   if (noGeo) out.push(t('{n} photo(s) have no location — remove and take again', { n: noGeo }));
   return out;
 };

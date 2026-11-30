@@ -547,8 +547,11 @@ const sampleSurvey = (
   status: 'Submitted',
   startedAt: `${date} 09:30 AM`,
   submittedAt: `${date} 10:05 AM`,
+  // A made-up number that passes the Aadhaar check digit (sample data only)
+  aadhaarNumber: '234567890124',
+  aadhaarPhoto: { id: `sva_${consumerNumber}`, url: '/samples/aadhaar.svg', capturedAt: `${date} 09:33 AM` },
+  aadhaarBackPhoto: { id: `svab_${consumerNumber}`, url: '/samples/aadhaar.svg', capturedAt: `${date} 09:34 AM` },
   billPhoto: { id: `svb_${consumerNumber}`, url: '/samples/bill.svg', capturedAt: `${date} 09:35 AM` },
-  aadhaarPhoto: { id: `sva_${consumerNumber}`, url: '/samples/aadhaar.svg', capturedAt: `${date} 09:37 AM` },
   roofType,
   roofPhotos: [{ id: `svr_${consumerNumber}`, url: '/samples/roof.svg', capturedAt: `${date} 09:45 AM` }],
   shadeLevel,

@@ -101,6 +101,8 @@ export interface Consumer {
   consumerNumber: string;
   name: string;
   mobile: string;
+  /** A second number to reach the consumer, given during a New survey */
+  alternateMobile?: string;
   village: string;
   mandal: string;
   district: string;
@@ -204,7 +206,7 @@ export interface SurveyConsent {
   address?: string;
   roofAreaSqFt?: number;
   caste?: 'SC' | 'ST';
-  /** Only the last 4 digits are kept, the same as on the Aadhaar photo */
+  /** Last 4 digits of the Aadhaar number, printed on the form (filled in from the survey's Aadhaar number) */
   aadhaarLast4?: string;
   /** The consumer's signature, a PNG data URL. Cleared whenever the details above change. */
   signature?: string;
@@ -220,8 +222,12 @@ export interface SiteSurvey {
   startedAt: string;
   submittedAt?: string;
 
-  billPhoto?: SurveyPhoto;
+  /** The full 12-digit Aadhaar number, digits only */
+  aadhaarNumber?: string;
+  /** Front of the Aadhaar card */
   aadhaarPhoto?: SurveyPhoto;
+  aadhaarBackPhoto?: SurveyPhoto;
+  billPhoto?: SurveyPhoto;
 
   roofType?: RoofType;
   roofPhotos: SurveyPhoto[];

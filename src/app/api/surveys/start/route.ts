@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * "New survey": an installer types a home's details and surveys it, without the office assigning it.
- * Body: { consumerNumber, details: { name, mobile, villageId or village/mandal/district, ula } }.
+ * Body: { consumerNumber, details: { name, mobile, alternateMobile, villageId or village/mandal/district, ula } }.
  * Returns { consumer, added, alreadyYours } or { problem, field? }.
  */
 export async function POST(req: Request) {
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   const details: NewHomeDetails = {
     name: String(d?.name ?? ''),
     mobile: String(d?.mobile ?? ''),
+    alternateMobile: String(d?.alternateMobile ?? ''),
     villageId: String(d?.villageId ?? ''),
     village: String(d?.village ?? ''),
     mandal: String(d?.mandal ?? ''),

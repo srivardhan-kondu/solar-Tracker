@@ -41,8 +41,9 @@ export const readFor = async (user: User): Promise<AllData> => {
     installations: forMine(all.installations),
     surveys: forMine(all.surveys),
     exceptions: forMine(all.exceptions),
-    // Only their own villages, so the phone can check where it is
-    villages: all.villages.filter((v) => user.villageIds?.includes(v.id)),
+    // All villages: the New survey screen lists them by district and mandal. The phone checks
+    // photos only against the installer's own villages (villagesOf), and installers cannot change this list.
+    villages: all.villages,
     auditLogs: [],
     dcrRecords: [],
     serviceTickets: [],
@@ -80,7 +81,7 @@ type PhotoLike = { geo?: Fix };
 const photosOf = (t: TableName, r: DbRecord): PhotoLike[] => {
   if (t === 'surveys') {
     const s = r as unknown as SiteSurvey;
-    return [s.billPhoto, s.aadhaarPhoto, ...(s.roofPhotos ?? []), ...(s.surroundingsPhotos ?? [])].filter(Boolean) as PhotoLike[];
+    return [s.aadhaarPhoto, s.aadhaarBackPhoto, s.billPhoto, ...(s.roofPhotos ?? []), ...(s.surroundingsPhotos ?? [])].filter(Boolean) as PhotoLike[];
   }
   if (t === 'installations') return Object.values((r as unknown as Installation).photos ?? {}).filter(Boolean) as PhotoLike[];
   return [];
@@ -256,6 +257,8 @@ export const photoUploadProblem = async (user: User, folder: string, consumerNum
 export interface NewHomeDetails {
   name: string;
   mobile: string;
+  /** Optional second number */
+  alternateMobile: string;
   /** One of the installer's approved villages (when the village check is on) */
   villageId: string;
   /** Typed by the installer when the village check is on hold */
@@ -312,9 +315,16 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   if (consumerNumber.length < 3 || consumerNumber.length > 40)
     return { problem: 'Please type the consumer number from the electricity bill.', field: 'consumerNumber' };
   const name = details.name.trim().replace(/\s+/g, ' ');
-  if (name.length < 2 || name.length > 100) return { problem: 'Please type the name on the electricity bill.', field: 'name' };
+  if (name.length < 2 || name.length > 100) return { problem: 'Please type the name on the Aadhaar card.', field: 'name' };
   const mobile = normalizeMobile(details.mobile);
   if (!mobile) return { problem: 'Please enter a valid 10-digit mobile number (starting with 6, 7, 8 or 9).', field: 'mobile' };
+  let alternateMobile = '';
+  if (details.alternateMobile.trim()) {
+    alternateMobile = normalizeMobile(details.alternateMobile) ?? '';
+    if (!alternateMobile)
+      return { problem: 'The alternate mobile number is not right. Type 10 digits (starting with 6, 7, 8 or 9), or leave it empty.', field: 'alternateMobile' };
+    if (alternateMobile === mobile) return { problem: 'The alternate mobile number is the same as the mobile number. Type a different one, or leave it empty.', field: 'alternateMobile' };
+  }
   // The same solar size for every home: installers do not type it
   const capacityKw = DEFAULT_CAPACITY_KW;
   const ula = details.ula.trim().slice(0, 60);
@@ -350,6 +360,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
       // The office's details stay; the installer's fill only what the list left empty
       ...(home.name?.trim() ? {} : { name }),
       ...(home.mobile?.trim() ? {} : { mobile }),
+      ...(home.alternateMobile?.trim() || !alternateMobile ? {} : { alternateMobile }),
       ...(home.village?.trim() ? {} : { village: place.village, mandal: place.mandal, district: place.district }),
       ...(home.capacityKw > 0 ? {} : { capacityKw }),
       ...(home.ula?.trim() || !ula ? {} : { ula }),
@@ -370,6 +381,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
     consumerNumber,
     name,
     mobile,
+    ...(alternateMobile ? { alternateMobile } : {}),
     village: place.village,
     mandal: place.mandal,
     district: place.district,

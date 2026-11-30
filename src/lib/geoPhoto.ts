@@ -14,7 +14,7 @@ export const formatGeo = (g: GeoTag) =>
   `${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)} (±${Math.round(g.accuracy)} m)`;
 
 /** All consumers in this app are in this state (consumer numbers start with "AP-") */
-const STATE_NAME = 'Andhra Pradesh';
+export const STATE_NAME = 'Andhra Pradesh';
 
 /** The consumer's address from the consumer list, for printing on photos */
 export const consumerAddress = (c?: { village?: string; mandal?: string; district?: string }) =>

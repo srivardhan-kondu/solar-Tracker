@@ -212,6 +212,11 @@ export const Consumer360Modal: React.FC<{
                   </div>
                   <div className="text-xs text-slate-500 mt-1">
                     {t("Mobile:")} <span className="font-semibold text-slate-800">{consumer.mobile}</span>
+                    {consumer.alternateMobile && (
+                      <span className="block mt-0.5">
+                        {t('Alternate mobile')}: <span className="font-semibold text-slate-800">{consumer.alternateMobile}</span>
+                      </span>
+                    )}
                     {consumer.previousMobile && (
                       <span className="block mt-0.5">
                         {t("Previous number")}: <span className="line-through">{consumer.previousMobile}</span>

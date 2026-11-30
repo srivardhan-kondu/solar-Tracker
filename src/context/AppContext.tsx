@@ -31,7 +31,7 @@ import {
 } from '@/data/seedData';
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
-import { canInstall, mergeSurveyParts, reopenBlocker, surveyMissing } from '@/lib/survey';
+import { canInstall, mergeSurveyParts, reopenBlocker, surveyMissing, surveyPhotos } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
 import { useAuth } from '@/components/auth/AuthGate';
 import { villageLabel } from '@/lib/workArea';
@@ -133,6 +133,8 @@ interface AppContextType {
 export interface NewHomeDetails {
   name: string;
   mobile: string;
+  /** Optional second number */
+  alternateMobile: string;
   /** One of the installer's approved villages (when the village check is on) */
   villageId: string;
   /** Typed by the installer when the village check is on hold */
@@ -1446,7 +1448,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     type Job = { id: string; url: string; folder: 'surveys' | 'installations'; group: string; geo?: GeoTag };
     const jobs: Job[] = [];
     for (const s of surveys) {
-      for (const p of [s.billPhoto, s.aadhaarPhoto, ...s.roofPhotos, ...s.surroundingsPhotos]) {
+      for (const p of surveyPhotos(s)) {
         if (p) jobs.push({ id: p.id, url: p.url, folder: 'surveys', group: s.consumerNumber, geo: p.geo });
       }
     }
@@ -1492,6 +1494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                       ...sv,
                       billPhoto: swap(sv.billPhoto),
                       aadhaarPhoto: swap(sv.aadhaarPhoto),
+                      aadhaarBackPhoto: swap(sv.aadhaarBackPhoto),
                       roofPhotos: swapAll(sv.roofPhotos),
                       surroundingsPhotos: swapAll(sv.surroundingsPhotos),
                     }
