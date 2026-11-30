@@ -9,6 +9,7 @@ import { MAX_FIX_AGE_MS, MAX_PHOTO_ACCURACY_M } from '@/lib/photoRules';
 import { useApp } from '@/context/AppContext';
 import { checkVillages, formatDistance } from '@/lib/fence';
 import { isLimitedToVillages, villageLabel, villagesOf } from '@/lib/workArea';
+import { ExpectedPlace, PlaceFinder, loadPlaceFinder } from '@/lib/placeFinder';
 
 export interface CapturedPhoto {
   url: string;
@@ -29,14 +30,18 @@ type Fix = { latitude: number; longitude: number; accuracy: number; at: number }
 export const CameraCapture: React.FC<{
   /** Printed on the photo, e.g. "AP-GNT-2026-003 · Roof photo 1" */
   stampLabel: string;
-  /** The consumer's address, printed on the photo under the location */
-  stampAddress?: string;
+  /**
+   * Where the home is. The address printed on the photo is worked out from the phone's GPS
+   * (never this one); the shutter works only at this place: its mandal, or its district
+   * when the mandal cannot be checked. Leave out to print the location without checking it.
+   */
+  homePlace?: ExpectedPlace;
   title: string;
   onCapture: (photo: CapturedPhoto) => void;
   onClose: () => void;
   /** Must the photo be inside the installer's villages? Default yes. The location is required and printed either way. */
   villageCheck?: boolean;
-}> = ({ stampLabel, stampAddress, title, onCapture, onClose, villageCheck = true }) => {
+}> = ({ stampLabel, homePlace, title, onCapture, onClose, villageCheck = true }) => {
   const { t } = useLang();
   const { currentUser, villages } = useApp();
   const limited = villageCheck && isLimitedToVillages(currentUser);
@@ -49,6 +54,9 @@ export const CameraCapture: React.FC<{
   const [geoError, setGeoError] = useState<string | null>(null);
   const [geoBlocked, setGeoBlocked] = useState(false);
   const [shot, setShot] = useState<CapturedPhoto | null>(null);
+  // The map of Andhra Pradesh, to find the real address from the GPS
+  const [finder, setFinder] = useState<PlaceFinder | null>(null);
+  const [finderFailed, setFinderFailed] = useState(false);
   const [now, setNow] = useState(Date.now());
   // Difference between the server's clock and the phone's, so the printed time cannot be faked by changing the phone clock
   const [clockOffset, setClockOffset] = useState<number | null>(null);
@@ -147,6 +155,17 @@ export const CameraCapture: React.FC<{
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setFinderFailed(false);
+    loadPlaceFinder()
+      .then((f) => !cancelled && setFinder(f))
+      .catch(() => !cancelled && setFinderFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
   // Esc closes
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -160,15 +179,18 @@ export const CameraCapture: React.FC<{
   // Installers: only inside one of their villages
   const where = limited && freshFix ? checkVillages(freshFix, myVillages) : null;
   const outside = limited && (!myVillages.length || (where !== null && !where.inside));
-  const canShoot = cameraReady && !!freshFix && !outside && !shot;
+  // The real address at this spot, and whether it is the home's place
+  const placeCheck = freshFix && finder ? finder.verify(freshFix, homePlace) : null;
+  const wrongPlace = !!placeCheck && !placeCheck.ok;
+  const canShoot = cameraReady && !!freshFix && !outside && !!placeCheck && !wrongPlace && !shot;
 
   const takePhoto = () => {
     const v = videoRef.current;
-    if (!v || !freshFix || !v.videoWidth || outside) return;
+    if (!v || !freshFix || !v.videoWidth || outside || !placeCheck || !placeCheck.ok) return;
     try {
       const clockChecked = clockOffset !== null;
       const takenAt = Date.now() + (clockOffset ?? 0);
-      const { url, capturedAt } = captureStampedFrame(v, freshFix, stampLabel, takenAt, clockChecked, stampAddress);
+      const { url, capturedAt } = captureStampedFrame(v, freshFix, stampLabel, takenAt, clockChecked, placeCheck.address);
       setShot({
         url,
         capturedAt,
@@ -199,7 +221,7 @@ export const CameraCapture: React.FC<{
         <div className="min-w-0">
           <div className="text-base font-bold truncate">{title}</div>
           <div className="text-sm text-slate-300 truncate">{stampLabel}</div>
-          {stampAddress && <div className="text-xs text-slate-400 truncate">{stampAddress}</div>}
+          {placeCheck && <div className="text-xs text-slate-400 truncate">📍 {placeCheck.address}</div>}
         </div>
         <button onClick={onClose} aria-label={t('Close camera')} className="w-12 h-12 flex-shrink-0 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
           <X className="w-6 h-6" />
@@ -238,7 +260,7 @@ export const CameraCapture: React.FC<{
       {/* Location status */}
       <div
         className={`px-4 py-2.5 text-sm font-semibold flex items-center gap-2 ${
-          freshFix && !outside ? 'bg-emerald-700' : geoBlocked || outside ? 'bg-red-700' : 'bg-amber-600'
+          freshFix && !outside && placeCheck?.ok ? 'bg-emerald-700' : geoBlocked || outside || wrongPlace || finderFailed ? 'bg-red-700' : 'bg-amber-600'
         }`}
         role="status"
       >
@@ -253,6 +275,24 @@ export const CameraCapture: React.FC<{
                   place: villageLabel(where.nearest.village),
                 })
               : t('You are outside your villages.')}
+          </span>
+        ) : freshFix && finderFailed ? (
+          <span>{t('Could not load the map to check the address. Connect to the internet once, then try again.')}</span>
+        ) : freshFix && placeCheck && !placeCheck.ok ? (
+          <span>
+            {placeCheck.here
+              ? t('You are in {mandal} mandal, {district} district, {state}. This home is in {home}. Take the photo at the home.', {
+                  mandal: placeCheck.here.mandal,
+                  district: placeCheck.here.district,
+                  state: placeCheck.here.state,
+                  home: placeCheck.home,
+                })
+              : t('You are outside Andhra Pradesh and Telangana. This home is in {home}. Take the photo at the home.', { home: placeCheck.home })}
+          </span>
+        ) : freshFix && !placeCheck ? (
+          <span className="flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
+            {t('Checking the address at this spot…')}
           </span>
         ) : freshFix ? (
           <span>
@@ -273,7 +313,7 @@ export const CameraCapture: React.FC<{
             {geoError || t('Finding your location… Photos need a location.')}
           </span>
         )}
-        {geoBlocked && (
+        {(geoBlocked || (freshFix && finderFailed)) && (
           <button onClick={retry} className="ml-auto px-3 py-1.5 bg-white text-red-800 rounded-lg font-bold">
             {t('Try again')}
           </button>

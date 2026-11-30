@@ -35,7 +35,8 @@ import {
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import { CameraCapture } from '@/components/camera/CameraCapture';
 import { PhotoVerification } from '@/components/camera/PhotoVerification';
-import { consumerAddress, formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
+import { formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
+import { ExpectedPlace, loadPlaceFinder } from '@/lib/placeFinder';
 import { villagesOf } from '@/lib/workArea';
 import { ConsentSection } from './ConsentForm';
 import { DecisionBadge, LabelledPhoto, ReopenedNotice, ReopenSurveyControl, SurveySummary } from './SurveySummary';
@@ -50,11 +51,11 @@ const now = () => new Date().toLocaleString('en-IN', { dateStyle: 'medium', time
 /* ---------- Photo taking ---------- */
 
 /** One big button that opens the in-app camera. Photos cannot be uploaded from the phone. */
-const PhotoPicker: React.FC<{ onPicked: (photo: SurveyPhoto) => void; title: string; stampLabel: string; stampAddress?: string }> = ({
+const PhotoPicker: React.FC<{ onPicked: (photo: SurveyPhoto) => void; title: string; stampLabel: string; homePlace?: ExpectedPlace }> = ({
   onPicked,
   title,
   stampLabel,
-  stampAddress,
+  homePlace,
 }) => {
   const { t } = useLang();
   const { surveyVillageCheck } = useApp();
@@ -69,7 +70,7 @@ const PhotoPicker: React.FC<{ onPicked: (photo: SurveyPhoto) => void; title: str
         <CameraCapture
           title={title}
           stampLabel={stampLabel}
-          stampAddress={stampAddress}
+          homePlace={homePlace}
           villageCheck={surveyVillageCheck}
           onClose={() => setOpen(false)}
           onCapture={(shot) => {
@@ -258,7 +259,7 @@ const useSurveyQuestions = ({
   s,
   update,
   stampNumber,
-  stampAddress,
+  homePlace,
   onOpenPhoto,
   photosLockedReason,
 }: {
@@ -266,8 +267,8 @@ const useSurveyQuestions = ({
   update: (change: (s: SiteSurvey) => SiteSurvey) => void;
   /** Consumer number printed on each photo */
   stampNumber: string;
-  /** Address printed on each photo, with the latitude and longitude */
-  stampAddress?: string;
+  /** Where the home is: photos can be taken only there. The address printed on them comes from the GPS. */
+  homePlace?: ExpectedPlace;
   onOpenPhoto: (p: LabelledPhoto) => void;
   /** When set, photos cannot be taken yet and this says why */
   photosLockedReason?: string;
@@ -309,7 +310,7 @@ const useSurveyQuestions = ({
               <PhotoPicker
                 title={t(label, { n: list.length + 1 })}
                 stampLabel={`${stampNumber} · ${noTranslate(label, { n: list.length + 1 })}`}
-                stampAddress={stampAddress}
+                homePlace={homePlace}
                 onPicked={(photo) => update((d) => ({ ...d, [key]: [...d[key], photo].slice(0, MAX_EXTRA_PHOTOS) }))}
               />
             )}
@@ -333,7 +334,7 @@ const useSurveyQuestions = ({
           <PhotoPicker
             title={t(label)}
             stampLabel={`${stampNumber} · ${label}`}
-            stampAddress={stampAddress}
+            homePlace={homePlace}
             onPicked={(photo) => update((d) => ({ ...d, [key]: photo }))}
           />
         </div>
@@ -816,7 +817,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     s: parts,
     update: (change) => setParts((p) => change(p)),
     stampNumber,
-    stampAddress: placeDone ? consumerAddress(placeText(place)) : undefined,
+    homePlace: placeDone ? placeText(place) : undefined,
     onOpenPhoto,
     // Every photo carries the consumer number, the address, and the latitude and longitude
     photosLockedReason: !stampNumber
@@ -1080,6 +1081,11 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   const [sendError, setSendError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<{ message: string; feasible: boolean } | null>(null);
   const [listMsg, setListMsg] = useState<string | null>(null);
+
+  // Load the map now, while there is internet, so photos can be checked later without it
+  useEffect(() => {
+    loadPlaceFinder().catch(() => undefined);
+  }, []);
 
   // Esc closes the photo preview
   useEffect(() => {
@@ -1395,7 +1401,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       </p>
 
       <Section num={1} title={t('Survey')} done={surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
-        <SurveyFields s={s} update={update} stampNumber={openNum} stampAddress={consumerAddress(consumer)} onOpenPhoto={setPreview} />
+        <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
       </Section>
 
       {s.decision === 'Feasible' && (

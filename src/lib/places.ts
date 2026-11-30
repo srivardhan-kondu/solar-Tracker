@@ -1,10 +1,11 @@
 /**
  * States, districts, mandals and villages for the New survey screen.
  *
- * All states and union territories of India are listed. Andhra Pradesh also has its full list of
- * districts, mandals and villages, from the Government of India's Local Government Directory (LGD,
- * September 2026 data: 28 districts, 688 mandals). For other states, or a place missing from the
- * list, the installer chooses "Others" and types it.
+ * All states and union territories of India are listed. Andhra Pradesh and Telangana also have their
+ * full lists of districts, mandals and villages, from the Government of India's Local Government
+ * Directory (LGD, September 2026 data: Andhra Pradesh 28 districts, 688 mandals; Telangana 33
+ * districts, 617 mandals). For other states, or a place missing from the list, the installer chooses
+ * "Others" and types it.
  */
 
 export const DEFAULT_STATE = 'Andhra Pradesh';
@@ -53,14 +54,18 @@ export const INDIAN_STATES = [
 export type PlaceTree = Record<string, Record<string, string[]>>;
 
 /** States whose districts, mandals and villages the app has */
-export const statesWithList = [DEFAULT_STATE];
+export const statesWithList = ['Andhra Pradesh', 'Telangana'];
 
 /**
  * The list for one state, or null when the app has none (then everything is typed).
  * Loaded only when needed; the browser keeps it, so it also works later without internet.
  */
 export const loadPlaces = async (state: string): Promise<PlaceTree | null> => {
-  if (state !== DEFAULT_STATE) return null;
-  const m = await import('@/data/places/andhra-pradesh.json');
-  return (m.default ?? m) as unknown as PlaceTree;
+  const m =
+    state === 'Andhra Pradesh'
+      ? await import('@/data/places/andhra-pradesh.json')
+      : state === 'Telangana'
+      ? await import('@/data/places/telangana.json')
+      : null;
+  return m ? ((m.default ?? m) as unknown as PlaceTree) : null;
 };

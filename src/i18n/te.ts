@@ -996,4 +996,9 @@ export const TE: Record<string, string> = {
   'Please choose the district.': 'జిల్లా ఎంచుకోండి.',
   'Please choose the mandal.': 'మండలం ఎంచుకోండి.',
   'Please choose the village.': 'గ్రామం ఎంచుకోండి.',
+  // Photo address from the GPS, and the check that the photo is taken at the home
+  'Could not load the map to check the address. Connect to the internet once, then try again.': 'చిరునామా సరిచూడటానికి మ్యాప్ లోడ్ కాలేదు. ఒకసారి ఇంటర్నెట్ కనెక్ట్ చేసి, మళ్ళీ ప్రయత్నించండి.',
+  'You are in {mandal} mandal, {district} district, {state}. This home is in {home}. Take the photo at the home.': 'మీరు {state}, {district} జిల్లా, {mandal} మండలంలో ఉన్నారు. ఈ ఇల్లు {home} లో ఉంది. ఫోటో ఇంటి వద్దే తీయండి.',
+  'You are outside Andhra Pradesh and Telangana. This home is in {home}. Take the photo at the home.': 'మీరు ఆంధ్రప్రదేశ్, తెలంగాణ బయట ఉన్నారు. ఈ ఇల్లు {home} లో ఉంది. ఫోటో ఇంటి వద్దే తీయండి.',
+  'Checking the address at this spot…': 'ఈ ప్రదేశం చిరునామా సరిచూస్తోంది…',
 };

@@ -28,7 +28,8 @@ import {
 import { CameraCapture, CapturedPhoto } from '@/components/camera/CameraCapture';
 import { checkVillages, formatDistance } from '@/lib/fence';
 import { isLimitedToVillages, villageLabel, villagesOf } from '@/lib/workArea';
-import { consumerAddress, distanceMetres, formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
+import { distanceMetres, formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
+import { loadPlaceFinder } from '@/lib/placeFinder';
 import { canInstall, needsSurvey } from '@/lib/survey';
 
 const PHOTO_GUIDES: Record<PhotoCategory, { title: string; hint: string; sampleUrl: string }> = {
@@ -264,6 +265,10 @@ export const FieldSubmissionWebView: React.FC<{
     setGpsBest(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStep, installerDraft?.consumerNumber]);
+  // Load the map now, while there is internet, so photo addresses can be checked later without it
+  useEffect(() => {
+    loadPlaceFinder().catch(() => undefined);
+  }, []);
   useEffect(() => () => {
     if (gpsWatch.current !== null) navigator.geolocation.clearWatch(gpsWatch.current);
     if (gpsTimer.current) clearTimeout(gpsTimer.current);
@@ -836,7 +841,7 @@ export const FieldSubmissionWebView: React.FC<{
                   <CameraCapture
                     title={t(PHOTO_GUIDES[cameraFor].title)}
                     stampLabel={`${installerDraft.consumerNumber} · ${PHOTO_GUIDES[cameraFor].title}`}
-                    stampAddress={consumerAddress(currentConsumer)}
+                    homePlace={currentConsumer}
                     onClose={() => setCameraFor(null)}
                     onCapture={(shot) => handlePhotoTaken(cameraFor, shot)}
                   />
