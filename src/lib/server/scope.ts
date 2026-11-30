@@ -7,6 +7,7 @@ import { checkVillages, formatDistance } from '@/lib/fence';
 import { villageLabel, villagesOf } from '@/lib/workArea';
 import { isOfficeRole } from '@/lib/access';
 import { surveyVillageCheck } from './settings';
+import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 
 /**
  * What each person may see and change. The phone applies the same rules on screen;
@@ -261,8 +262,6 @@ export interface NewHomeDetails {
   village: string;
   mandal: string;
   district: string;
-  /** Solar size applied for, in kW */
-  capacityKw: number;
   /** Application (ULA) number, if the applicant has it */
   ula: string;
 }
@@ -316,9 +315,8 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   if (name.length < 2 || name.length > 100) return { problem: 'Please type the name on the electricity bill.', field: 'name' };
   const mobile = normalizeMobile(details.mobile);
   if (!mobile) return { problem: 'Please enter a valid 10-digit mobile number (starting with 6, 7, 8 or 9).', field: 'mobile' };
-  const capacityKw = Math.round(details.capacityKw * 100) / 100;
-  if (!Number.isFinite(capacityKw) || capacityKw < 0.5 || capacityKw > 20)
-    return { problem: 'Please type the solar size in kW (for example 3).', field: 'capacityKw' };
+  // The same solar size for every home: installers do not type it
+  const capacityKw = DEFAULT_CAPACITY_KW;
   const ula = details.ula.trim().slice(0, 60);
 
   // Where the home is. Normally one of the installer's approved villages (survey photos must be taken there).

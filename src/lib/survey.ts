@@ -62,12 +62,44 @@ export const reopenBlocker = (
   return null;
 };
 
+/** The last 4 digits of the Aadhaar number are typed in the survey's first part (kept on the consent form) */
+export const hasAadhaarLast4 = (s: Pick<SiteSurvey, 'consent'> | undefined) => /^\d{4}$/.test(s?.consent?.aadhaarLast4 ?? '');
+
+/** The first part of the survey: Aadhaar, bill, roof, shade and the decision */
+export const surveyFirstPartDone = (s: SiteSurvey) =>
+  // All that is left (if anything) is the consent form, which is the second part
+  surveyMissing(s).length === (s.decision === 'Feasible' ? consentMissing(s.consent).length : 0);
+
+/**
+ * Puts what was filled in on the "New survey" screen into the home's survey.
+ * Anything left empty there keeps what the survey already had.
+ */
+export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurvey => {
+  const last4 = parts.consent?.aadhaarLast4;
+  const newLast4 = !!last4 && last4 !== base.consent?.aadhaarLast4;
+  return {
+    ...base,
+    billPhoto: parts.billPhoto ?? base.billPhoto,
+    aadhaarPhoto: parts.aadhaarPhoto ?? base.aadhaarPhoto,
+    roofType: parts.roofType ?? base.roofType,
+    roofPhotos: parts.roofPhotos.length ? parts.roofPhotos : base.roofPhotos,
+    shadeLevel: parts.shadeLevel ?? base.shadeLevel,
+    shadeSources: parts.shadeLevel ? parts.shadeSources : base.shadeSources,
+    surroundingsPhotos: parts.surroundingsPhotos.length ? parts.surroundingsPhotos : base.surroundingsPhotos,
+    decision: parts.decision ?? base.decision,
+    decisionNote: parts.decisionNote?.trim() ? parts.decisionNote : base.decisionNote,
+    // A changed Aadhaar number means the consumer must sign the consent form again
+    consent: newLast4 ? { ...base.consent, aadhaarLast4: last4, signature: undefined, signedAt: undefined } : base.consent,
+  };
+};
+
 /** Everything still needed before the survey can be sent. Empty list = ready. */
 export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTranslate): string[] => {
   if (!s) return [t('Survey not started')];
   const out: string[] = [];
-  if (!s.billPhoto) out.push(t('Electricity bill photo'));
+  if (!hasAadhaarLast4(s)) out.push(t('Aadhaar number: last 4 digits'));
   if (!s.aadhaarPhoto) out.push(t('Aadhaar card photo'));
+  if (!s.billPhoto) out.push(t('Electricity bill photo'));
   if (!s.roofType) out.push(t('Type of roof'));
   if (s.roofPhotos.length === 0) out.push(t('At least 1 roof photo'));
   if (!s.shadeLevel) out.push(t('Shade on the roof'));
@@ -87,7 +119,6 @@ export const consentMissing = (c: SurveyConsent | undefined, t: Translate = noTr
   if (!c?.address?.trim()) out.push(t('Consent form: address'));
   if (!c?.roofAreaSqFt || c.roofAreaSqFt <= 0) out.push(t('Consent form: roof area given'));
   if (!c?.caste) out.push(t('Consent form: SC or ST'));
-  if (!c?.aadhaarLast4 || !/^\d{4}$/.test(c.aadhaarLast4)) out.push(t('Consent form: last 4 digits of Aadhaar'));
   if (!c?.signature) out.push(t("Consent form: consumer's signature"));
   return out;
 };

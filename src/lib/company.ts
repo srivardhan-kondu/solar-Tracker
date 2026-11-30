@@ -10,3 +10,6 @@ export const COMPANY = {
   email: 'ARKAWORKS.INDIA@GMAIL.COM',
   phone: '8688969962',
 };
+
+/** Solar size for every home, in kW. Installers do not type it; it is the same for all. */
+export const DEFAULT_CAPACITY_KW = 2;

@@ -31,7 +31,7 @@ import {
 } from '@/data/seedData';
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
-import { canInstall, reopenBlocker, surveyMissing } from '@/lib/survey';
+import { canInstall, mergeSurveyParts, reopenBlocker, surveyMissing } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
 import { useAuth } from '@/components/auth/AuthGate';
 import { villageLabel } from '@/lib/workArea';
@@ -126,7 +126,8 @@ interface AppContextType {
   /**
    * Installer: "New survey" on any home, with its details. The office does not need to assign it. Needs internet.
    */
-  startOwnSurvey: (consumerNumber: string, details: NewHomeDetails) => Promise<StartOwnSurveyResult>;
+  /** `parts`: what was already filled in on the New survey screen (photos, roof, shade, decision) */
+  startOwnSurvey: (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey) => Promise<StartOwnSurveyResult>;
 }
 
 export interface NewHomeDetails {
@@ -138,14 +139,12 @@ export interface NewHomeDetails {
   village: string;
   mandal: string;
   district: string;
-  /** Solar size applied for, in kW */
-  capacityKw: number;
   /** Application (ULA) number, if the applicant has it */
   ula: string;
 }
 
 export type StartOwnSurveyResult =
-  | { ok: true; consumer: Consumer; added: boolean; alreadyYours: boolean }
+  | { ok: true; consumer: Consumer; added: boolean; alreadyYours: boolean; alreadySent: boolean }
   | { ok: false; message: string; field?: keyof NewHomeDetails | 'consumerNumber' };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -1355,7 +1354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: t('Survey reopened. It is back on the installer\'s Site Survey list.') };
   };
 
-  const startOwnSurvey = async (consumerNumber: string, details: NewHomeDetails): Promise<StartOwnSurveyResult> => {
+  const startOwnSurvey = async (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey): Promise<StartOwnSurveyResult> => {
     const noInternet = {
       ok: false as const,
       message: t('No internet. You need internet to start a new survey. Once it has started you can carry on without internet.'),
@@ -1377,7 +1376,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const home = body.consumer;
     // Show it at once; the server already has it
     setConsumers((prev) => [home, ...prev.filter((c) => c.id !== home.id && c.consumerNumber !== home.consumerNumber)]);
-    return { ok: true, consumer: home, added: !!body.added, alreadyYours: !!body.alreadyYours };
+    // A survey already sent cannot be changed
+    const alreadySent = surveys.some((x) => x.consumerNumber === home.consumerNumber && x.status === 'Submitted');
+    if (parts && !alreadySent) {
+      // The server has just given this home to us, so save the survey parts straight away
+      setSurveys((prev) => {
+        const existing = prev.find((x) => x.consumerNumber === home.consumerNumber);
+        if (existing?.status === 'Submitted') return prev;
+        const base: SiteSurvey = existing ?? {
+          id: `svy_${Date.now()}`,
+          consumerNumber: home.consumerNumber,
+          surveyorId: currentUser.id,
+          surveyorName: currentUser.name,
+          status: 'Draft',
+          startedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+          roofPhotos: [],
+          shadeSources: [],
+          surroundingsPhotos: [],
+        };
+        return [mergeSurveyParts(base, parts), ...prev.filter((x) => x.consumerNumber !== home.consumerNumber)];
+      });
+    }
+    return { ok: true, consumer: home, added: !!body.added, alreadyYours: !!body.alreadyYours, alreadySent };
   };
 
   // ---------- Database sync ----------

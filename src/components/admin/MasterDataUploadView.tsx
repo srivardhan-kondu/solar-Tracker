@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLang } from '@/i18n/LanguageContext';
+import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import {
   Upload,
   FileSpreadsheet,
@@ -52,7 +53,7 @@ export const MasterDataUploadView: React.FC = () => {
           District: 'Guntur',
           Division: 'Guntur Central',
           ULA: 'ULA-AP-2026-8820',
-          'Capacity kW': 3.3,
+          'Capacity kW': DEFAULT_CAPACITY_KW,
         },
         {
           'Consumer Number': 'AP-GNT-2026-010',
@@ -63,7 +64,7 @@ export const MasterDataUploadView: React.FC = () => {
           District: 'Guntur',
           Division: 'Guntur Central',
           ULA: 'ULA-AP-2026-8821',
-          'Capacity kW': 3.3,
+          'Capacity kW': DEFAULT_CAPACITY_KW,
         },
       ];
     } else if (activeUploadType === 'panels') {
@@ -164,7 +165,7 @@ export const MasterDataUploadView: React.FC = () => {
           division: cell(r, 'division'),
           ula,
           status: 'Assigned',
-          capacityKw: Number.isFinite(capacity) && capacity > 0 ? capacity : 3.3,
+          capacityKw: Number.isFinite(capacity) && capacity > 0 ? capacity : DEFAULT_CAPACITY_KW,
         });
       });
 

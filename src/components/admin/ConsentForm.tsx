@@ -6,7 +6,7 @@ import { CheckCircle2, Eraser, FileSignature, Printer, X } from 'lucide-react';
 import { useLang } from '@/i18n/LanguageContext';
 import { Consumer, SurveyConsent } from '@/types';
 import { COMPANY } from '@/lib/company';
-import { consentMissing } from '@/lib/survey';
+import { consentMissing, hasAadhaarLast4 } from '@/lib/survey';
 
 const btnPrimary =
   'px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-base font-bold flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed';
@@ -327,7 +327,11 @@ export const ConsentSection: React.FC<{
   const [screen, setScreen] = useState<'sign' | 'view' | null>(null);
   const c: SurveyConsent = { address: defaultAddress(consumer), ...consent };
   const signed = !!c.signature;
-  const detailsMissing = consentMissing({ ...c, signature: 'x' }, t);
+  // The Aadhaar number is typed in Part 1 of the survey, but it is printed on this form
+  const detailsMissing = [
+    ...consentMissing({ ...c, signature: 'x' }, t),
+    ...(hasAadhaarLast4({ consent: c }) ? [] : [t('Aadhaar number: last 4 digits')]),
+  ];
 
   // Keep the starting address, so it counts as filled in
   const needsAddress = consent?.address === undefined && !!c.address;
@@ -360,6 +364,10 @@ export const ConsentSection: React.FC<{
           <span className="text-slate-500">{t('Plant size')}: </span>
           <span className="font-semibold">{consumer?.capacityKw ? `${consumer.capacityKw} kW` : '—'}</span>
         </div>
+        <div>
+          <span className="text-slate-500">{t('Aadhaar')}: </span>
+          <span className="font-semibold font-mono">{c.aadhaarLast4 ? `XXXX XXXX ${c.aadhaarLast4}` : t('Not typed yet (Part 1)')}</span>
+        </div>
       </div>
 
       {signed && (
@@ -383,18 +391,6 @@ export const ConsentSection: React.FC<{
             onChange={(e) => set({ roofAreaSqFt: e.target.value ? Math.max(0, Number(e.target.value)) : undefined })}
             placeholder={t('e.g. 200')}
             className={input}
-          />
-        </label>
-        <label className="block space-y-1.5">
-          <span className="text-base font-bold text-slate-800">{t('Aadhaar: last 4 digits only')}</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={4}
-            value={c.aadhaarLast4 || ''}
-            onChange={(e) => set({ aadhaarLast4: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-            placeholder="1234"
-            className={input + ' font-mono tracking-widest'}
           />
         </label>
         <fieldset className="sm:col-span-2">
