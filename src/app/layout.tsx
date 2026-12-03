@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { AppUpdateBanner } from "@/components/layout/AppUpdateBanner";
 import { APP_NAME } from "@/lib/company";
 
 // Atkinson Hyperlegible: designed by the Braille Institute for readers with low vision.
@@ -42,6 +43,8 @@ export default function RootLayout({
     <html lang="en" className={`${appFont.variable} ${teluguFont.variable}`}>
       <body className="font-sans antialiased min-h-screen bg-slate-50 text-slate-900">
         <LanguageProvider>
+          {/* Android app only: tells when a newer APK is published */}
+          <AppUpdateBanner />
           <AuthGate>
             <AppProvider>{children}</AppProvider>
           </AuthGate>

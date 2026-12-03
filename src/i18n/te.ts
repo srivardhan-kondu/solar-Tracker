@@ -1001,4 +1001,12 @@ export const TE: Record<string, string> = {
   'You are in {mandal} mandal, {district} district, {state}. This home is in {home}. Take the photo at the home.': 'మీరు {state}, {district} జిల్లా, {mandal} మండలంలో ఉన్నారు. ఈ ఇల్లు {home} లో ఉంది. ఫోటో ఇంటి వద్దే తీయండి.',
   'You are outside Andhra Pradesh and Telangana. This home is in {home}. Take the photo at the home.': 'మీరు ఆంధ్రప్రదేశ్, తెలంగాణ బయట ఉన్నారు. ఈ ఇల్లు {home} లో ఉంది. ఫోటో ఇంటి వద్దే తీయండి.',
   'Checking the address at this spot…': 'ఈ ప్రదేశం చిరునామా సరిచూస్తోంది…',
+  // Android app updates
+  'Please update the app': 'దయచేసి యాప్‌ను అప్‌డేట్ చేయండి',
+  'A new version of the app is available': 'యాప్ కొత్త వెర్షన్ అందుబాటులో ఉంది',
+  'This version has problems that are fixed in version {v}. Update now, then open the app again.':
+    'ఈ వెర్షన్‌లో ఉన్న సమస్యలు వెర్షన్ {v}లో సరిచేయబడ్డాయి. ఇప్పుడే అప్‌డేట్ చేసి, యాప్‌ను మళ్ళీ తెరవండి.',
+  'Version {v} is ready. Your work is kept when you update.': 'వెర్షన్ {v} సిద్ధంగా ఉంది. అప్‌డేట్ చేసినా మీ పని అలాగే ఉంటుంది.',
+  'Update': 'అప్‌డేట్',
+  'Later': 'తర్వాత',
 };

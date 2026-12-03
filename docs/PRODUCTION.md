@@ -27,6 +27,20 @@ put sample data into the live system.
    The `arka-works` project builds and goes live in about a minute.
 3. To undo a release: Vercel → `arka-works` → Deployments → the previous one → "Promote to Production".
 
+## The Android app (APK)
+
+The app opens `https://arka-works.vercel.app`, so a website release reaches every phone the next time
+the app opens. A new APK is needed only for changes to the app itself (permissions, Back button,
+saving files, printing, icon). Everyone installs from one link that always gives the newest APK:
+`https://github.com/srivardhan-kondu/solar-Tracker/releases/latest/download/SolarTracker.apk`
+
+To publish a new APK:
+1. Raise `versionCode` and `versionName` in the app's `android/app/build.gradle`, build and sign it
+   with the same keystore (a different key means everyone must uninstall first).
+2. Publish it as the latest GitHub release, with the file named `SolarTracker.apk`.
+3. Raise `LATEST_APP` in `src/lib/appVersion.ts` to match (and `minVersionCode` if older apps must
+   not be used), then release the website. Older apps then show "Update available".
+
 ## Signing in on production
 
 - First account: username `admin` (Head Office), PIN from `BOOTSTRAP_ADMIN_PIN`, used once when the
