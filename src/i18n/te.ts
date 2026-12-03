@@ -966,7 +966,7 @@ export const TE: Record<string, string> = {
   'Choose the district first': 'ముందు జిల్లా ఎంచుకోండి',
   'Choose the mandal first': 'ముందు మండలం ఎంచుకోండి',
   'Choose the district, mandal and village (7) first. The address is printed on every photo.': 'ముందు జిల్లా, మండలం, గ్రామం (7) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
-  'Type the consumer number (1) first. It is printed on every photo.': 'ముందు కన్స్యూమర్ నంబర్ (1) టైప్ చేయండి. అది ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
+  'Type the consumer number (2) first. It is printed on every photo.': 'ముందు కన్స్యూమర్ నంబర్ (2) టైప్ చేయండి. అది ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
   'Fill in everything from top to bottom. Your work is kept on this phone until you save.': 'పై నుండి కింది వరకు అన్నీ నింపండి. మీరు సేవ్ చేసే వరకు మీ పని ఈ ఫోన్‌లోనే ఉంటుంది.',
   'From the electricity bill.': 'కరెంట్ బిల్లు నుండి.',
   'Front': 'ముందు వైపు',
@@ -990,7 +990,7 @@ export const TE: Record<string, string> = {
   'Others (type it)': 'ఇతరాలు (టైప్ చేయండి)',
   'Loading the list of districts, mandals and villages…': 'జిల్లాలు, మండలాలు, గ్రామాల జాబితా లోడ్ అవుతోంది…',
   'Could not load the list of villages. Check the internet and try again, or type the names below.': 'గ్రామాల జాబితా లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి, లేదా కింద పేర్లు టైప్ చేయండి.',
-  'Choose the state, district, mandal and village (6) first. The address is printed on every photo.': 'ముందు రాష్ట్రం, జిల్లా, మండలం, గ్రామం (6) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
+  'Choose the state, district, mandal and village (1) first. The address is printed on every photo.': 'ముందు రాష్ట్రం, జిల్లా, మండలం, గ్రామం (1) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
   'Please fill in all the fields marked *.': '* గుర్తు ఉన్న అన్ని వివరాలు నింపండి.',
   'must be filled in': 'తప్పనిసరిగా నింపాలి',
   'Please choose the district.': 'జిల్లా ఎంచుకోండి.',
@@ -1009,4 +1009,5 @@ export const TE: Record<string, string> = {
   'Version {v} is ready. Your work is kept when you update.': 'వెర్షన్ {v} సిద్ధంగా ఉంది. అప్‌డేట్ చేసినా మీ పని అలాగే ఉంటుంది.',
   'Update': 'అప్‌డేట్',
   'Later': 'తర్వాత',
+  'Choose the village first. Its address is printed on every photo.': 'ముందు గ్రామాన్ని ఎంచుకోండి. దాని చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
 };

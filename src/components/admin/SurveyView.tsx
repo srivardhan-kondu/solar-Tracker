@@ -821,10 +821,10 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     homePlace: placeDone ? placeText(place) : undefined,
     onOpenPhoto,
     // Every photo carries the consumer number, the address, and the latitude and longitude
-    photosLockedReason: !stampNumber
-      ? t('Type the consumer number (1) first. It is printed on every photo.')
-      : !placeDone
-      ? t('Choose the state, district, mandal and village (6) first. The address is printed on every photo.')
+    photosLockedReason: !placeDone
+      ? t('Choose the state, district, mandal and village (1) first. The address is printed on every photo.')
+      : !stampNumber
+      ? t('Type the consumer number (2) first. It is printed on every photo.')
       : undefined,
   });
 
@@ -857,18 +857,18 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
 
   const submit = async () => {
     if (busy) return;
-    const missing = !number.trim()
-      ? 'consumerNumber'
-      : !name.trim()
-      ? 'name'
-      : !mobile.trim()
-      ? 'mobile'
-      : !place.district.trim()
+    const missing = !place.district.trim()
       ? 'district'
       : !place.mandal.trim()
       ? 'mandal'
       : !place.village.trim()
       ? 'village'
+      : !number.trim()
+      ? 'consumerNumber'
+      : !name.trim()
+      ? 'name'
+      : !mobile.trim()
+      ? 'mobile'
       : null;
     if (missing) {
       setError({ message: t('Please fill in all the fields marked *.'), field: missing });
@@ -973,7 +973,18 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       )}
 
       <div className="space-y-5">
-        <SubPart num={1} required title={t('Consumer number')} done={!!number.trim()} hint={t('From the electricity bill.')}>
+        <SubPart num={1} required title={t('Where is the home?')} done={placeDone} hint={t('Choose the village first. Its address is printed on every photo.')}>
+          <PlacePicker value={place} onChange={setPlace} errorField={error?.field} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div className="block space-y-1.5">
+              <span className="text-base font-bold text-slate-800">{t('Solar size')}</span>
+              <div className="px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-base font-semibold text-slate-700">{DEFAULT_CAPACITY_KW} kW</div>
+              <span className="block text-sm text-slate-500">{t('The same for every home. No need to type it.')}</span>
+            </div>
+          </div>
+        </SubPart>
+
+        <SubPart num={2} required title={t('Consumer number')} done={!!number.trim()} hint={t('From the electricity bill.')}>
           <input
             value={number}
             onChange={(e) => setNumber(e.target.value)}
@@ -985,7 +996,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         </SubPart>
 
         <SubPart
-          num={2}
+          num={3}
           required
           title={t('Aadhaar card')}
           done={!!name.trim() && q.done.aadhaarNumber && q.done.aadhaarPhotos}
@@ -1011,11 +1022,11 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           <div className="pt-2">{q.aadhaarPhotos}</div>
         </SubPart>
 
-        <SubPart num={3} required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
+        <SubPart num={4} required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
           {q.bill}
         </SubPart>
 
-        <SubPart num={4} required title={t('Mobile number')} done={!!mobile.trim()}>
+        <SubPart num={5} required title={t('Mobile number')} done={!!mobile.trim()}>
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -1026,7 +1037,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={5} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
+        <SubPart num={6} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
           <input
             value={alternateMobile}
             onChange={(e) => setAlternateMobile(e.target.value)}
@@ -1035,17 +1046,6 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
             placeholder="98765 43210"
             className={`${fieldCls} max-w-md ${border('alternateMobile')}`}
           />
-        </SubPart>
-
-        <SubPart num={6} title={t('Where is the home?')} done={placeDone}>
-          <PlacePicker value={place} onChange={setPlace} errorField={error?.field} />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div className="block space-y-1.5">
-              <span className="text-base font-bold text-slate-800">{t('Solar size')}</span>
-              <div className="px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-base font-semibold text-slate-700">{DEFAULT_CAPACITY_KW} kW</div>
-              <span className="block text-sm text-slate-500">{t('The same for every home. No need to type it.')}</span>
-            </div>
-          </div>
         </SubPart>
 
         <SubPart num={7} required title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
