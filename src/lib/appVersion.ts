@@ -12,12 +12,12 @@
  * installing; older apps open the download in the browser.
  */
 export const LATEST_APP = {
-  versionCode: 2,
-  versionName: '1.0.2',
+  versionCode: 3,
+  versionName: '1.0.3',
   /** Apps older than this must update: v1.0.0 and v1.0.1 close when "Take photo" is tapped */
   minVersionCode: 2,
   /** SHA-256 of that release's SolarTracker.apk: the app refuses a downloaded file that does not match */
-  sha256: '',
+  sha256: '4905461a4118188830776ed95959b7fd68c91c2212f457ca85561d2ac5d12a4e',
 };
 
 /** Always the newest APK (the latest GitHub release keeps the file name SolarTracker.apk) */
