@@ -20,6 +20,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { Installation, PhotoCategory, PhotoEvidence, GpsLocation } from '@/types';
 import { stepBlocker, missingItems, panelsDone, photosDone } from '@/lib/installationSteps';
+import { useBackClose } from '@/lib/backNav';
 
 const PHOTO_GUIDES: Record<PhotoCategory, { title: string; hint: string; sampleUrl: string }> = {
   front: {
@@ -91,6 +92,9 @@ export const GuidedInstallationWizard: React.FC<{ onComplete: () => void; onCanc
   // Camera modal state
   const [activePhotoCategory, setActivePhotoCategory] = useState<PhotoCategory | null>(null);
   const [reportDetailsModal, setReportDetailsModal] = useState(false);
+  useBackClose(!!activePhotoCategory, () => setActivePhotoCategory(null));
+  useBackClose(scanModal.open, () => setScanModal((m) => ({ ...m, open: false })));
+  useBackClose(reportDetailsModal, () => setReportDetailsModal(false));
   const [reportNote, setReportNote] = useState('');
   const [submitResult, setSubmitResult] = useState<{ success: boolean; isOffline: boolean; message: string } | null>(null);
   // The draft is cleared on submit, so keep a copy for the confirmation screen.

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { ServiceTicket } from '@/types';
+import { useBackClose } from '@/lib/backNav';
 
 export const ServiceTicketsAdminView: React.FC = () => {
   const { t } = useLang();
@@ -28,6 +29,8 @@ export const ServiceTicketsAdminView: React.FC = () => {
 
   const [createModal, setCreateModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<ServiceTicket | null>(null);
+  useBackClose(createModal, () => setCreateModal(false));
+  useBackClose(!!selectedTicket, () => setSelectedTicket(null));
   const [closureNotes, setClosureNotes] = useState('');
 
   // Form State

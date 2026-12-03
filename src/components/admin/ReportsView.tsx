@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import * as XLSX from 'xlsx';
+import { printPage, saveWorkbook } from '@/lib/nativeApp';
 
 export const ReportsView: React.FC = () => {
   const { t } = useLang();
@@ -190,7 +191,7 @@ export const ReportsView: React.FC = () => {
     const ws = XLSX.utils.json_to_sheet(reportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, activeReport);
-    XLSX.writeFile(wb, `${activeReport}_Report_${Date.now()}.xlsx`);
+    void saveWorkbook(wb, `${activeReport}_Report_${Date.now()}.xlsx`);
   };
 
   return (
@@ -204,7 +205,7 @@ export const ReportsView: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-2 w-full xl:w-auto xl:flex xl:items-center">
           <button
-            onClick={() => window.print()}
+            onClick={() => void printPage(`${activeReport} Report`)}
             className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors"
           >
             <Printer className="w-4 h-4 text-slate-600" />

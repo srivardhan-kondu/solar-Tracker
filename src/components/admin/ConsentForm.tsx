@@ -6,7 +6,9 @@ import { CheckCircle2, Eraser, FileSignature, Printer, X } from 'lucide-react';
 import { useLang } from '@/i18n/LanguageContext';
 import { Consumer, SurveyConsent } from '@/types';
 import { COMPANY } from '@/lib/company';
+import { printPage } from '@/lib/nativeApp';
 import { consentMissing, hasAadhaarLast4 } from '@/lib/survey';
+import { useBackClose } from '@/lib/backNav';
 
 const btnPrimary =
   'px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-base font-bold flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed';
@@ -244,6 +246,7 @@ export const ConsentFormScreen: React.FC<{
   onClose: () => void;
 }> = ({ consumer, consumerNumber, consent, collectedBy, onSign, onClose }) => {
   const { t } = useLang();
+  useBackClose(true, onClose);
   const [signature, setSignature] = useState<string | null>(null);
   const signing = !!onSign;
 
@@ -260,8 +263,9 @@ export const ConsentFormScreen: React.FC<{
   }, [onClose]);
 
   const print = () => {
+    // Stays on until the form closes: in the Android app the print screen reads the page after this returns
     document.body.classList.add('printing-doc');
-    window.print();
+    void printPage(t('Consumer consent form'));
   };
 
   // Placed directly in <body>, so printing can hide the rest of the app completely

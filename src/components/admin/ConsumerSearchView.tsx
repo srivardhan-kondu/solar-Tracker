@@ -16,6 +16,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { Consumer } from '@/types';
 import * as XLSX from 'xlsx';
+import { saveWorkbook } from '@/lib/nativeApp';
 import {
   ALL_STATUSES,
   STATUS_GROUPS,
@@ -103,7 +104,7 @@ export const ConsumerSearchView: React.FC<{
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Installations');
-    XLSX.writeFile(wb, `Solar_Installations_Master_${Date.now()}.xlsx`);
+    void saveWorkbook(wb, `Solar_Installations_Master_${Date.now()}.xlsx`);
   };
 
   return (

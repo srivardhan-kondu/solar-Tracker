@@ -9,6 +9,7 @@ import { APP_NAME } from '@/lib/company';
 import { User } from '@/types';
 import { villageLabel, villagesOf } from '@/lib/workArea';
 import { checkNewPerson, NewPerson, rolesYouCanAdd } from '@/lib/onboarding';
+import { UserAvatar } from '@/components/layout/UserAvatar';
 
 export const UserManagementView: React.FC = () => {
   const { t } = useLang();
@@ -74,14 +75,7 @@ export const UserManagementView: React.FC = () => {
         {people.map((u) => (
           <li key={u.id} className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 ${u.status !== 'Active' ? 'opacity-70' : ''}`}>
             <div className="flex items-center gap-4">
-              {u.avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={u.avatar} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
-              ) : (
-                <span aria-hidden className="w-14 h-14 rounded-xl bg-brand-100 text-brand-800 text-xl font-bold flex items-center justify-center flex-shrink-0">
-                  {u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
-                </span>
-              )}
+              <UserAvatar src={u.avatar} className="w-14 h-14 rounded-xl" iconClassName="w-8 h-8" />
               <div className="min-w-0 flex-1">
                 <div className="text-lg font-bold text-slate-900">{u.name}</div>
                 <div className="text-sm text-slate-600">{t(ROLE_LABEL[u.role])}</div>

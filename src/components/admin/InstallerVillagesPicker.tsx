@@ -6,6 +6,7 @@ import { useLang } from '@/i18n/LanguageContext';
 import { useApp } from '@/context/AppContext';
 import { User } from '@/types';
 import { villageLabel } from '@/lib/workArea';
+import { useBackClose } from '@/lib/backNav';
 
 /**
  * Office: tick the villages an installer may work in. Saving replaces their previous villages,
@@ -13,6 +14,7 @@ import { villageLabel } from '@/lib/workArea';
  */
 export const InstallerVillagesPicker: React.FC<{ installer: User; onClose: () => void }> = ({ installer, onClose }) => {
   const { t } = useLang();
+  useBackClose(true, onClose);
   const { villages, setInstallerVillages } = useApp();
   const [picked, setPicked] = useState<Set<string>>(() => new Set(installer.villageIds ?? []));
   const [q, setQ] = useState('');

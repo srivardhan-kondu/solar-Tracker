@@ -32,6 +32,7 @@ import {
   surveyFor,
   surveyMissing,
 } from '@/lib/survey';
+import { cleanPersonName, isValidPersonName } from '@/lib/personName';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import { CameraCapture } from '@/components/camera/CameraCapture';
 import { PhotoVerification } from '@/components/camera/PhotoVerification';
@@ -40,6 +41,7 @@ import { ExpectedPlace, loadPlaceFinder } from '@/lib/placeFinder';
 import { villagesOf } from '@/lib/workArea';
 import { ConsentSection } from './ConsentForm';
 import { DecisionBadge, LabelledPhoto, ReopenedNotice, ReopenSurveyControl, SurveySummary } from './SurveySummary';
+import { useBackClose } from '@/lib/backNav';
 
 const btnPrimary =
   'px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-base font-bold flex items-center justify-center gap-2 shadow-sm transition-colors disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed';
@@ -748,7 +750,6 @@ interface PendingNewSurvey {
   mobile: string;
   alternateMobile: string;
   place: PlaceChoice;
-  ula: string;
   parts: SiteSurvey;
 }
 
@@ -770,12 +771,13 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
   const [mobile, setMobile] = useState('');
   const [alternateMobile, setAlternateMobile] = useState('');
   const [place, setPlace] = useState<PlaceChoice>(noPlace);
-  const [ula, setUla] = useState('');
   const [parts, setParts] = useState<SiteSurvey>(() => emptyParts(currentUser.id, currentUser.name));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [notKept, setNotKept] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Back hides the form; what was filled in stays on the phone
+  useBackClose(formOpen, () => setFormOpen(false));
 
   // Bring back a New survey that was not saved yet
   useEffect(() => {
@@ -784,11 +786,10 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       if (raw) {
         const p = JSON.parse(raw) as PendingNewSurvey;
         setNumber(p.number);
-        setName(p.name);
+        setName(cleanPersonName(p.name ?? ''));
         setMobile(p.mobile);
         setAlternateMobile(p.alternateMobile);
         setPlace(p.place);
-        setUla(p.ula);
         setParts(p.parts);
         setFormOpen(true);
       }
@@ -801,14 +802,14 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
   // Keep it on the phone as the installer fills it in
   useEffect(() => {
     if (!loaded || !formOpen) return;
-    const p: PendingNewSurvey = { number, name, mobile, alternateMobile, place, ula, parts };
+    const p: PendingNewSurvey = { number, name, mobile, alternateMobile, place, parts };
     try {
       localStorage.setItem(pendingKey(currentUser.id), JSON.stringify(p));
       setNotKept(false);
     } catch {
       setNotKept(true);
     }
-  }, [loaded, formOpen, number, name, mobile, alternateMobile, place, ula, parts, currentUser.id]);
+  }, [loaded, formOpen, number, name, mobile, alternateMobile, place, parts, currentUser.id]);
 
   const placeDone = placeComplete(place);
   const stampNumber = number.trim().toUpperCase();
@@ -823,7 +824,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     photosLockedReason: !stampNumber
       ? t('Type the consumer number (1) first. It is printed on every photo.')
       : !placeDone
-      ? t('Choose the state, district, mandal and village (5) first. The address is printed on every photo.')
+      ? t('Choose the state, district, mandal and village (6) first. The address is printed on every photo.')
       : undefined,
   });
 
@@ -839,13 +840,12 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     setMobile('');
     setAlternateMobile('');
     setPlace(noPlace);
-    setUla('');
     setParts(emptyParts(currentUser.id, currentUser.name));
     setError(null);
   };
 
   const hasWork =
-    !!(number || name || mobile || alternateMobile || ula || place.district || parts.aadhaarNumber || parts.aadhaarPhoto || parts.aadhaarBackPhoto) ||
+    !!(number || name || mobile || alternateMobile || place.district || parts.aadhaarNumber || parts.aadhaarPhoto || parts.aadhaarBackPhoto) ||
     !!(parts.billPhoto || parts.roofType || parts.shadeLevel || parts.decision) ||
     parts.roofPhotos.length > 0 ||
     parts.surroundingsPhotos.length > 0;
@@ -875,6 +875,11 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (!isValidPersonName(name)) {
+      setError({ message: t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'), field: 'name' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await startOwnSurvey(
@@ -884,7 +889,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         mobile,
         alternateMobile,
         ...placeText(place),
-        ula,
+        // The application (ULA) number is no longer asked in the survey; the office adds it later if needed
+        ula: '',
       },
       parts
     );
@@ -978,19 +984,38 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={2} title={t('Aadhaar card details')} done={!!name.trim() && q.done.aadhaarNumber}>
+        <SubPart
+          num={2}
+          required
+          title={t('Aadhaar card')}
+          done={!!name.trim() && q.done.aadhaarNumber && q.done.aadhaarPhotos}
+          hint={t('Type the name and number, then take one photo of the front and one of the back of the card.')}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
               <span className="text-base font-bold text-slate-800">{t('Name on the Aadhaar card')}
                 <Req />
               </span>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" className={`${fieldCls} ${border('name')}`} />
+              <input
+                value={name}
+                // Only letters, spaces and . ' - : a name has no numbers
+                onChange={(e) => setName(cleanPersonName(e.target.value))}
+                autoComplete="off"
+                autoCapitalize="words"
+                className={`${fieldCls} ${border('name')}`}
+              />
+              <span className="block text-sm text-slate-500">{t('Letters only, as printed on the card.')}</span>
             </label>
             {q.aadhaarNumberInput}
           </div>
+          <div className="pt-2">{q.aadhaarPhotos}</div>
         </SubPart>
 
-        <SubPart num={3} required title={t('Mobile number')} done={!!mobile.trim()}>
+        <SubPart num={3} required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
+          {q.bill}
+        </SubPart>
+
+        <SubPart num={4} required title={t('Mobile number')} done={!!mobile.trim()}>
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
@@ -1001,7 +1026,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={4} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
+        <SubPart num={5} title={t('Alternate mobile number')} done={!!alternateMobile.trim()} optional hint={t('Another number to reach the family. Leave empty if there is none.')}>
           <input
             value={alternateMobile}
             onChange={(e) => setAlternateMobile(e.target.value)}
@@ -1012,14 +1037,9 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           />
         </SubPart>
 
-        <SubPart num={5} title={t('Where is the home?')} done={placeDone}>
+        <SubPart num={6} title={t('Where is the home?')} done={placeDone}>
           <PlacePicker value={place} onChange={setPlace} errorField={error?.field} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <label className="block space-y-1.5">
-              <span className="text-base font-bold text-slate-800">{t('Application (ULA) number')}</span>
-              <input value={ula} onChange={(e) => setUla(e.target.value)} autoComplete="off" className={`${fieldCls} font-mono border-slate-300`} />
-              <span className="block text-sm text-slate-500">{t('Leave empty if the applicant does not have it yet.')}</span>
-            </label>
             <div className="block space-y-1.5">
               <span className="text-base font-bold text-slate-800">{t('Solar size')}</span>
               <div className="px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-base font-semibold text-slate-700">{DEFAULT_CAPACITY_KW} kW</div>
@@ -1028,23 +1048,15 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           </div>
         </SubPart>
 
-        <SubPart num={6} required title={t('Aadhaar card photos')} done={q.done.aadhaarPhotos} hint={t('Take one photo of the front and one of the back of the card.')}>
-          {q.aadhaarPhotos}
-        </SubPart>
-
-        <SubPart num={7} required title={t('Electricity bill')} done={q.done.bill} hint={t('A clear photo of the latest bill. The consumer number must be readable.')}>
-          {q.bill}
-        </SubPart>
-
-        <SubPart num={8} required title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
+        <SubPart num={7} required title={t('Roof')} done={q.done.roof} hint={t('What is the roof made of? Then take photos of the whole roof.')}>
           {q.roof}
         </SubPart>
 
-        <SubPart num={9} required title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
+        <SubPart num={8} required title={t('Shade and surroundings')} done={q.done.shade} hint={t('Look around the roof. Will anything block the sunlight?')}>
           {q.shade}
         </SubPart>
 
-        <SubPart num={10} required title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
+        <SubPart num={9} required title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
           {q.decision}
         </SubPart>
       </div>
@@ -1078,6 +1090,9 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   const canStartOwn = currentUser.role === 'Installer' && installerNewSurvey;
   const [openNum, setOpenNum] = useState<string | null>(null);
   const [preview, setPreview] = useState<LabelledPhoto | null>(null);
+  // Back closes the photo first, then the open survey, before leaving the screen
+  useBackClose(!!openNum, () => setOpenNum(null));
+  useBackClose(!!preview, () => setPreview(null));
   const [sendError, setSendError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<{ message: string; feasible: boolean } | null>(null);
   const [listMsg, setListMsg] = useState<string | null>(null);

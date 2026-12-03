@@ -20,6 +20,7 @@ import { UserManagementView } from '@/components/admin/UserManagementView';
 import { AuditLogView } from '@/components/admin/AuditLogView';
 import { Consumer360Modal } from '@/components/admin/Consumer360Modal';
 import { canSeeTab, HOME_TAB_FOR_ROLE } from '@/lib/access';
+import { pushTab, startTabHistory, stopTabHistory, useBackClose } from '@/lib/backNav';
 import { useLang } from '@/i18n/LanguageContext';
 import { CloudOff, Loader2 } from 'lucide-react';
 
@@ -39,8 +40,23 @@ export default function Home() {
   const navigate = (tab: string, statusFilter?: string) => {
     if (!canSeeTab(currentUser.role, tab)) return;
     if (tab === 'installations') setInstallationsFilter(statusFilter || 'All');
+    if (tab !== currentTab) pushTab(tab);
     setCurrentTab(tab);
   };
+
+  // The phone's Back button returns to the previous screen instead of closing the app
+  useEffect(() => {
+    startTabHistory(currentTab, (tab) => {
+      const home = HOME_TAB_FOR_ROLE[currentUser.role];
+      setCurrentTab(tab && canSeeTab(currentUser.role, tab) ? tab : home);
+    });
+    return stopTabHistory;
+    // Only once per role: later screens are added by navigate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser.role]);
+
+  // Back closes the consumer window first
+  useBackClose(!!selectedConsumerFor360, () => setSelectedConsumerFor360(null));
 
   const openConsumerByNumber = (consumerNumber: string) => {
     const c = consumers.find((x) => x.consumerNumber === consumerNumber);

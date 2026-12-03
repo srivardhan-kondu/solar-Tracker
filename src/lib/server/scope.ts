@@ -8,6 +8,7 @@ import { villageLabel, villagesOf } from '@/lib/workArea';
 import { isOfficeRole } from '@/lib/access';
 import { surveyVillageCheck } from './settings';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
+import { isValidPersonName } from '@/lib/personName';
 
 /**
  * What each person may see and change. The phone applies the same rules on screen;
@@ -313,6 +314,8 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
     return { problem: 'Please type the consumer number from the electricity bill.', field: 'consumerNumber' };
   const name = details.name.trim().replace(/\s+/g, ' ');
   if (name.length < 2 || name.length > 100) return { problem: 'Please type the name on the Aadhaar card.', field: 'name' };
+  if (!isValidPersonName(name))
+    return { problem: 'The name on the Aadhaar card can have only letters. Remove any numbers or signs.', field: 'name' };
   const mobile = normalizeMobile(details.mobile);
   if (!mobile) return { problem: 'Please enter a valid 10-digit mobile number (starting with 6, 7, 8 or 9).', field: 'mobile' };
   let alternateMobile = '';

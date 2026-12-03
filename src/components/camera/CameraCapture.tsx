@@ -10,6 +10,8 @@ import { useApp } from '@/context/AppContext';
 import { checkVillages, formatDistance } from '@/lib/fence';
 import { isLimitedToVillages, villageLabel, villagesOf } from '@/lib/workArea';
 import { ExpectedPlace, PlaceFinder, loadPlaceFinder } from '@/lib/placeFinder';
+import { useBackClose } from '@/lib/backNav';
+import { isNativeApp } from '@/lib/nativeApp';
 
 export interface CapturedPhoto {
   url: string;
@@ -43,6 +45,8 @@ export const CameraCapture: React.FC<{
   villageCheck?: boolean;
 }> = ({ stampLabel, homePlace, title, onCapture, onClose, villageCheck = true }) => {
   const { t } = useLang();
+  // The phone's Back button closes the camera instead of leaving the screen
+  useBackClose(true, onClose);
   const { currentUser, villages } = useApp();
   const limited = villageCheck && isLimitedToVillages(currentUser);
   const myVillages = limited ? villagesOf(currentUser, villages) : [];
@@ -108,7 +112,9 @@ export const CameraCapture: React.FC<{
         if (cancelled) return;
         setCameraError(
           e?.name === 'NotAllowedError'
-            ? t('Camera permission is off. Allow the camera for this app in your browser settings, then tap Try again.')
+            ? isNativeApp()
+              ? t('Camera permission is off. Open phone Settings → Apps → Solar Tracker → Permissions, allow Camera, then tap Try again.')
+              : t('Camera permission is off. Allow the camera for this app in your browser settings, then tap Try again.')
             : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError'
             ? t('No camera was found on this device.')
             : t('The camera could not be started. Close other apps that use the camera, then tap Try again.')
@@ -138,7 +144,11 @@ export const CameraCapture: React.FC<{
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           setGeoBlocked(true);
-          setGeoError(t('Location permission is off. Every photo must have a location, so allow location for this app in your browser settings, then tap Try again.'));
+          setGeoError(
+            isNativeApp()
+              ? t('Location permission is off. Every photo must have a location: open phone Settings → Apps → Solar Tracker → Permissions, allow Location, then tap Try again.')
+              : t('Location permission is off. Every photo must have a location, so allow location for this app in your browser settings, then tap Try again.')
+          );
         } else {
           setGeoError(t('Still finding your location. Turn on location (GPS) on the phone and stand in the open if you can.'));
         }

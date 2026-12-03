@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import * as XLSX from 'xlsx';
+import { saveWorkbook } from '@/lib/nativeApp';
 
 const DCR_STATUS_LABEL: Record<string, string> = {
   Matched: 'Matched',
@@ -57,7 +58,7 @@ export const DCRModuleView: React.FC = () => {
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'DCR_Template');
-    XLSX.writeFile(wb, 'SolarTrack_DCR_Upload_Template.xlsx');
+    void saveWorkbook(wb, 'SolarTrack_DCR_Upload_Template.xlsx');
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -9,6 +9,7 @@ import { STATUS_LABEL } from '@/lib/status';
 import { DemoBadge, Logo } from '@/components/brand/Logo';
 import { villageLabel, villagesOf } from '@/lib/workArea';
 import { IS_DEMO } from '@/lib/mode';
+import { UserAvatar } from '@/components/layout/UserAvatar';
 
 
 interface AppNavbarProps {
@@ -182,8 +183,7 @@ export const AppNavbar: React.FC<AppNavbarProps> = ({ onNavigateToTab }) => {
                 aria-label={t('Signed in as {name}. Open menu', { name: currentUser.name })}
                 className="flex items-center gap-3 p-1 sm:py-1.5 sm:pl-1.5 sm:pr-3 bg-white hover:bg-slate-50 border-2 border-slate-200 rounded-xl"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={currentUser.avatar} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                <UserAvatar src={currentUser.avatar} />
                 <div className="text-left hidden xl:block leading-tight">
                   <div className="text-base font-bold text-slate-900">{currentUser.name}</div>
                   <div className="text-sm text-slate-600">{t(ROLE_LABEL[currentUser.role])}</div>

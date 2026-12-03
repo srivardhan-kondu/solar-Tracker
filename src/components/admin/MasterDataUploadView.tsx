@@ -16,6 +16,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { Consumer, EquipmentInventory } from '@/types';
 import * as XLSX from 'xlsx';
+import { saveWorkbook } from '@/lib/nativeApp';
 
 export const MasterDataUploadView: React.FC = () => {
   const { t } = useLang();
@@ -84,7 +85,7 @@ export const MasterDataUploadView: React.FC = () => {
     const ws = XLSX.utils.json_to_sheet(templateData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Template');
-    XLSX.writeFile(wb, fileName);
+    void saveWorkbook(wb, fileName);
   };
 
   // Parse uploaded file

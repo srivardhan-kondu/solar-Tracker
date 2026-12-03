@@ -23,6 +23,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { canSeeTab, isOfficeRole } from '@/lib/access';
 import { needsSurvey } from '@/lib/survey';
+import { useBackClose } from '@/lib/backNav';
 
 interface AppSidebarProps {
   currentTab: string;
@@ -33,6 +34,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ currentTab, setCurrentTa
   const { t } = useLang();
   const { exceptions, dcrRecords, currentUser, consumers, surveys, installations, users } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+  useBackClose(moreOpen, () => setMoreOpen(false));
 
   // Esc closes the "More" sheet
   useEffect(() => {

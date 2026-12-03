@@ -990,7 +990,7 @@ export const TE: Record<string, string> = {
   'Others (type it)': 'ఇతరాలు (టైప్ చేయండి)',
   'Loading the list of districts, mandals and villages…': 'జిల్లాలు, మండలాలు, గ్రామాల జాబితా లోడ్ అవుతోంది…',
   'Could not load the list of villages. Check the internet and try again, or type the names below.': 'గ్రామాల జాబితా లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి, లేదా కింద పేర్లు టైప్ చేయండి.',
-  'Choose the state, district, mandal and village (5) first. The address is printed on every photo.': 'ముందు రాష్ట్రం, జిల్లా, మండలం, గ్రామం (5) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
+  'Choose the state, district, mandal and village (6) first. The address is printed on every photo.': 'ముందు రాష్ట్రం, జిల్లా, మండలం, గ్రామం (6) ఎంచుకోండి. చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
   'Please fill in all the fields marked *.': '* గుర్తు ఉన్న అన్ని వివరాలు నింపండి.',
   'must be filled in': 'తప్పనిసరిగా నింపాలి',
   'Please choose the district.': 'జిల్లా ఎంచుకోండి.',

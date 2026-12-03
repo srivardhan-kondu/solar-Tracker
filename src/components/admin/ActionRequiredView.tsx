@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { ActionRequiredException } from '@/types';
+import { useBackClose } from '@/lib/backNav';
 
 export const ActionRequiredView: React.FC<{
   onSelectConsumerNumber?: (consumerNumber: string) => void;
@@ -26,6 +27,7 @@ export const ActionRequiredView: React.FC<{
   const [filterType, setFilterType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('Open');
   const [selectedException, setSelectedException] = useState<ActionRequiredException | null>(null);
+  useBackClose(!!selectedException, () => setSelectedException(null));
   const [mode, setMode] = useState<'resolve' | 'dismiss'>('resolve');
   const [resolutionNote, setResolutionNote] = useState('');
 
