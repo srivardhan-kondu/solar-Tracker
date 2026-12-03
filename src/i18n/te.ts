@@ -1009,5 +1009,15 @@ export const TE: Record<string, string> = {
   'Version {v} is ready. Your work is kept when you update.': 'వెర్షన్ {v} సిద్ధంగా ఉంది. అప్‌డేట్ చేసినా మీ పని అలాగే ఉంటుంది.',
   'Update': 'అప్‌డేట్',
   'Later': 'తర్వాత',
+  'Downloading the update… {p}%': 'అప్‌డేట్ డౌన్‌లోడ్ అవుతోంది… {p}%',
+  'One more step': 'ఇంకొక్క అడుగు',
+  'Tap Install to finish': 'పూర్తి చేయడానికి ఇన్‌స్టాల్ నొక్కండి',
+  'The update did not finish': 'అప్‌డేట్ పూర్తి కాలేదు',
+  'Keep the app open. This takes a few seconds.': 'యాప్‌ను తెరిచే ఉంచండి. కొన్ని సెకన్లు పడుతుంది.',
+  'Turn on "Allow from this source" for Solar Tracker, then come back. The update continues by itself.':
+    'Solar Tracker కోసం "ఈ సోర్స్ నుండి అనుమతించు" ఆన్ చేసి, తిరిగి రండి. అప్‌డేట్ దానంతట అదే కొనసాగుతుంది.',
+  'Android asks you to confirm. Tap Install. Your work is kept.': 'Android నిర్ధారించమని అడుగుతుంది. ఇన్‌స్టాల్ నొక్కండి. మీ పని అలాగే ఉంటుంది.',
+  'The update could not be downloaded.': 'అప్‌డేట్ డౌన్‌లోడ్ కాలేదు.',
+  'Download in browser': 'బ్రౌజర్‌లో డౌన్‌లోడ్ చేయండి',
   'Choose the village first. Its address is printed on every photo.': 'ముందు గ్రామాన్ని ఎంచుకోండి. దాని చిరునామా ప్రతి ఫోటోపై ముద్రించబడుతుంది.',
 };
