@@ -34,7 +34,7 @@ put sample data into the live system.
   remove `BOOTSTRAP_ADMIN_PIN` from the Vercel settings.
 - Head office adds everyone else on **Users → Add person**, then **Set PIN**. Installers also need
   villages on **Villages & Access**.
-- 5 wrong PINs lock a username for 15 minutes. Setting a new PIN clears the lock.
+- There is no lockout on wrong PINs.
 - Switched-off people are signed out at once and cannot sign in.
 - `DEMO_PIN` works only on the demo.
 
