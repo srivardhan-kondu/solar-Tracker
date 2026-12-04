@@ -13,6 +13,7 @@ import {
   Trash2,
   X,
   XCircle,
+  Lock,
 } from 'lucide-react';
 import { noTranslate, useLang } from '@/i18n/LanguageContext';
 import { useApp } from '@/context/AppContext';
@@ -31,6 +32,8 @@ import {
   surveyFirstPartDone,
   surveyFor,
   surveyMissing,
+  surveyAnswersMissing,
+  answersLocked,
 } from '@/lib/survey';
 import { cleanPersonName, isValidPersonName } from '@/lib/personName';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
@@ -773,7 +776,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
   const [place, setPlace] = useState<PlaceChoice>(noPlace);
   const [parts, setParts] = useState<SiteSurvey>(() => emptyParts(currentUser.id, currentUser.name));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const [error, setError] = useState<{ message: string; field?: string; list?: string[] } | null>(null);
   const [notKept, setNotKept] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // Back hides the form; what was filled in stays on the phone
@@ -870,16 +873,25 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       : !mobile.trim()
       ? 'mobile'
       : null;
-    if (missing) {
-      setError({ message: t('Please fill in all the fields marked *.'), field: missing });
+    // Everything marked * must be filled in before the survey can be saved
+    const list: string[] = [];
+    if (!placeDone) list.push(t('Where is the home? (state, district, mandal, village)'));
+    if (!number.trim()) list.push(t('Consumer number'));
+    if (!name.trim()) list.push(t('Name on the Aadhaar card'));
+    else if (!isValidPersonName(name)) list.push(t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'));
+    // In the order of the form: the mobile number comes after the bill
+    const answers = surveyAnswersMissing(parts, t);
+    const afterBill = answers.filter((m) => [t('Aadhaar number (12 digits)'), t('Aadhaar card photo (front)'), t('Aadhaar card photo (back)'), t('Electricity bill photo')].includes(m));
+    list.push(...afterBill);
+    if (!mobile.trim()) list.push(t('Mobile number'));
+    list.push(...answers.filter((m) => !afterBill.includes(m)));
+    const field = missing ?? (name.trim() && !isValidPersonName(name) ? 'name' : undefined);
+    if (list.length) {
+      setError({ message: t('Please fill in everything marked * before saving:'), field, list });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (!isValidPersonName(name)) {
-      setError({ message: t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'), field: 'name' });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
+    if (!window.confirm(t('Save this survey? After saving, the answers and photos cannot be changed.'))) return;
     setBusy(true);
     setError(null);
     const res = await startOwnSurvey(
@@ -892,7 +904,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         // The application (ULA) number is no longer asked in the survey; the office adds it later if needed
         ula: '',
       },
-      parts
+      // Saved answers are fixed from now on
+      { ...parts, answersSavedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) }
     );
     setBusy(false);
     if (!res.ok) {
@@ -961,6 +974,13 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
           <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <span>
             {error.message}
+            {error.list && (
+              <ul className="list-disc pl-5 mt-1 space-y-0.5 font-normal">
+                {error.list.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            )}
             {!error.field && !notKept && <span className="block text-sm font-normal mt-0.5">{t('What you filled in stays on this phone. Try again in a moment.')}</span>}
           </span>
         </div>
@@ -1064,8 +1084,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       <div className="pt-5 border-t-2 border-slate-200 space-y-2">
         <p className="text-sm text-slate-600">
           {parts.decision === 'Feasible'
-            ? t('After saving, the consumer signs the consent form, then you send the survey.')
-            : t('After saving, check the survey once and send it.')}
+            ? t('Saving needs everything marked *. After saving, the answers cannot be changed. Then the consumer signs the consent form and you send the survey.')
+            : t('Saving needs everything marked *. After saving, the answers cannot be changed. Then you send the survey.')}
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
           <button type="submit" disabled={busy} className={btnPrimary}>
@@ -1085,7 +1105,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
 
 export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoToInstallation }) => {
   const { t } = useLang();
-  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, storageFull, installerNewSurvey } = useApp();
+  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, saveSurveyAnswers, storageFull, installerNewSurvey } = useApp();
   // "New survey" can be switched off on the server (INSTALLER_NEW_SURVEY=false)
   const canStartOwn = currentUser.role === 'Installer' && installerNewSurvey;
   const [openNum, setOpenNum] = useState<string | null>(null);
@@ -1387,6 +1407,21 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
     surroundingsPhotos: [],
   };
   const missing = surveyMissing(s, t);
+  const locked = answersLocked(s);
+  const answersMissing = surveyAnswersMissing(s, t);
+
+  // Step 1: all the answers at once. After this they cannot be changed.
+  const handleSaveAnswers = () => {
+    if (answersMissing.length) return;
+    if (!window.confirm(t('Save these answers? After saving, the answers and photos cannot be changed.'))) return;
+    const res = saveSurveyAnswers(openNum);
+    if (!res.success) {
+      setSendError(res.message);
+      return;
+    }
+    setSendError(null);
+    window.scrollTo({ top: 0 });
+  };
 
   const handleSend = () => {
     if (missing.length) return;
@@ -1410,16 +1445,63 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       <ReopenedNotice survey={survey} />
       {storageWarning}
       <p className="text-base text-slate-600 px-1">
-        {s.decision === 'Feasible'
-          ? t('Fill in both parts. Your work is saved as you go.')
-          : t('Fill in the survey below. Your work is saved as you go.')}
+        {locked
+          ? s.decision === 'Feasible'
+            ? t('The answers are saved and cannot be changed. Now fill in the consent form and send the survey.')
+            : t('The answers are saved and cannot be changed. Check once and send the survey.')
+          : t('Fill in everything marked *, then save. After saving, the answers cannot be changed.')}
       </p>
 
-      <Section num={1} title={t('Survey')} done={surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
-        <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
+      <Section num={1} title={t('Survey')} done={locked || surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
+        {locked ? (
+          <div className="space-y-3">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 flex items-center gap-2">
+              <Lock className="w-4 h-4 flex-shrink-0" />
+              {t('Saved. These answers cannot be changed. If something is wrong, ask the office.')}
+            </div>
+            <SurveySummary survey={s} onOpenPhoto={setPreview} answersOnly />
+          </div>
+        ) : (
+          <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
+        )}
       </Section>
 
-      {s.decision === 'Feasible' && (
+      {!locked && (
+        <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+          {answersMissing.length > 0 ? (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-base text-amber-900">
+              <div className="font-bold mb-1">{t('Before you can save, please finish:')}</div>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {answersMissing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-base font-semibold text-emerald-900 flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5" />
+              {t('Everything is filled in. Check once and save. After saving, the answers cannot be changed.')}
+            </div>
+          )}
+          {sendError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-900" role="alert">
+              {sendError}
+            </div>
+          )}
+          <div className="flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <button onClick={() => open(null)} className={btnBack}>
+              <ArrowLeft className="w-5 h-5" />
+              {t('Go back (work is kept on this phone)')}
+            </button>
+            <button onClick={handleSaveAnswers} disabled={answersMissing.length > 0} className={btnPrimary}>
+              <Lock className="w-5 h-5" />
+              {t('Save answers')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {locked && s.decision === 'Feasible' && (
         <Section
           num={2}
           title={t('Consumer consent form')}
@@ -1437,6 +1519,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       )}
 
       {/* Send */}
+      {locked && (
       <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
         {missing.length > 0 ? (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-base text-amber-900">
@@ -1473,6 +1556,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           </button>
         </div>
       </div>
+      )}
 
       {lightbox}
     </div>

@@ -243,6 +243,13 @@ export interface SiteSurvey {
 
   consent?: SurveyConsent; // needed when the home is Feasible
 
+  /**
+   * Set when the surveyor saves the survey's answers, which needs every required answer.
+   * After that the answers cannot be changed (only the consent form is filled in, then it is sent);
+   * office staff reopening the survey clears it.
+   */
+  answersSavedAt?: string;
+
   // Set when office staff reopen a sent survey so the installer can redo it
   reopenedBy?: string;
   reopenedAt?: string;

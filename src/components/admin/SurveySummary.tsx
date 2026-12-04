@@ -45,7 +45,9 @@ export const DecisionBadge: React.FC<{ decision?: SiteSurvey['decision']; large?
 export const SurveySummary: React.FC<{
   survey: SiteSurvey;
   onOpenPhoto: (p: LabelledPhoto) => void;
-}> = ({ survey, onOpenPhoto }) => {
+  /** Only the saved answers: no consent form, no "Sent on" (the survey is not sent yet) */
+  answersOnly?: boolean;
+}> = ({ survey, onOpenPhoto, answersOnly }) => {
   const { t } = useLang();
   const { consumers } = useApp();
   const [consentOpen, setConsentOpen] = useState(false);
@@ -56,10 +58,10 @@ export const SurveySummary: React.FC<{
     ['Aadhaar number', survey.aadhaarNumber ? formatAadhaar(survey.aadhaarNumber) : survey.consent?.aadhaarLast4 ? `XXXX XXXX ${survey.consent.aadhaarLast4}` : '—'],
     ['Type of roof', roof ? t(roof) : '—'],
     ['Shade on the roof', shade ? t(shade) : '—'],
-    ...(survey.decision === 'Feasible'
+    ...(survey.decision === 'Feasible' && !answersOnly
       ? ([['Consent form', survey.consent?.signature ? t('Signed by the consumer') : t('Not signed')]] as [string, string][])
       : []),
-    ...(survey.consent?.roofAreaSqFt
+    ...(survey.consent?.roofAreaSqFt && !answersOnly
       ? ([['Roof area given', `${survey.consent.roofAreaSqFt} sq ft`]] as [string, string][])
       : []),
     ...(survey.shadeSources.length
@@ -67,7 +69,7 @@ export const SurveySummary: React.FC<{
       : []),
     ...(survey.decisionNote?.trim() ? ([['Installer notes', survey.decisionNote.trim()]] as [string, string][]) : []),
     ['Surveyed by', survey.surveyorName],
-    ['Sent on', survey.submittedAt || '—'],
+    answersOnly ? ['Answers saved on', survey.answersSavedAt || '—'] : ['Sent on', survey.submittedAt || '—'],
   ];
 
   return (
@@ -85,7 +87,7 @@ export const SurveySummary: React.FC<{
         ))}
       </div>
 
-      {survey.consent?.signature && (
+      {survey.consent?.signature && !answersOnly && (
         <button
           onClick={() => setConsentOpen(true)}
           className="px-5 py-2.5 bg-white border-2 border-brand-300 text-brand-800 hover:bg-brand-50 rounded-xl text-sm font-bold flex items-center gap-2"

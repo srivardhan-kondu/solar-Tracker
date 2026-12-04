@@ -31,7 +31,7 @@ import {
 } from '@/data/seedData';
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
-import { canInstall, mergeSurveyParts, reopenBlocker, surveyMissing, surveyPhotos } from '@/lib/survey';
+import { answersLocked, canInstall, keepSavedAnswers, mergeSurveyParts, reopenBlocker, surveyAnswersMissing, surveyMissing, surveyPhotos } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
 import { useAuth } from '@/components/auth/AuthGate';
 import { villageLabel } from '@/lib/workArea';
@@ -119,6 +119,8 @@ interface AppContextType {
   /** Change a survey that has not been sent yet; starts one if needed. */
   updateSurveyDraft: (consumerNumber: string, change: (s: SiteSurvey) => SiteSurvey) => void;
   submitSurvey: (consumerNumber: string) => { success: boolean; message: string };
+  /** Save the survey's answers once all are given; after that they cannot be changed */
+  saveSurveyAnswers: (consumerNumber: string) => { success: boolean; message: string };
   /** Installer or office: correct a consumer's mobile number. The original number is kept as "previous". */
   updateConsumerMobile: (consumerNumber: string, newMobile: string) => { success: boolean; message: string };
   /** Office only: send a survey back to the installer to be done again */
@@ -1218,8 +1220,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         shadeSources: [],
         surroundingsPhotos: [],
       };
-      return [change(base), ...prev.filter((s) => s.consumerNumber !== consumerNumber)];
+      // Saved answers stay as they were; only the consent form can still be filled in
+      const next = answersLocked(base) ? keepSavedAnswers(base, change(base)) : change(base);
+      return [next, ...prev.filter((s) => s.consumerNumber !== consumerNumber)];
     });
+  };
+
+  const saveSurveyAnswers = (consumerNumber: string): { success: boolean; message: string } => {
+    const survey = surveys.find((s) => s.consumerNumber === consumerNumber);
+    if (!survey) return { success: false, message: t('Survey not started') };
+    if (answersLocked(survey)) return { success: true, message: t('The answers are already saved.') };
+    const missing = surveyAnswersMissing(survey, t);
+    if (missing.length) return { success: false, message: t('Please finish: {list}', { list: missing.join(', ') }) };
+    const timestamp = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    setSurveys((prev) => prev.map((s) => (s.consumerNumber === consumerNumber ? { ...s, answersSavedAt: timestamp } : s)));
+    return { success: true, message: t('Answers saved.') };
   };
 
   const submitSurvey = (consumerNumber: string): { success: boolean; message: string } => {
@@ -1232,7 +1247,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timestamp = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
     const consumer = consumers.find((c) => c.consumerNumber === consumerNumber);
     setSurveys((prev) =>
-      prev.map((s) => (s.consumerNumber === consumerNumber ? { ...s, status: 'Submitted', submittedAt: timestamp } : s))
+      prev.map((s) =>
+        s.consumerNumber === consumerNumber ? { ...s, status: 'Submitted', submittedAt: timestamp, answersSavedAt: s.answersSavedAt ?? timestamp } : s
+      )
     );
 
     const feasible = survey.decision === 'Feasible';
@@ -1324,6 +1341,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               submittedAt: undefined,
               decision: undefined,
               decisionNote: undefined,
+              // The installer can change the answers again
+              answersSavedAt: undefined,
               reopenedBy: currentUser.name,
               reopenedAt: timestamp,
               reopenNote: reason.trim(),
@@ -1583,6 +1602,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetAllData,
         updateSurveyDraft,
         submitSurvey,
+        saveSurveyAnswers,
         reopenSurvey,
         startOwnSurvey,
         updateConsumerMobile,

@@ -9,6 +9,7 @@ import { isOfficeRole } from '@/lib/access';
 import { surveyVillageCheck } from './settings';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import { isValidPersonName } from '@/lib/personName';
+import { answersFingerprint } from '@/lib/surveyLock';
 
 /**
  * What each person may see and change. The phone applies the same rules on screen;
@@ -136,6 +137,18 @@ const checkInstaller = async (user: User, changes: TableChanges[]) => {
           const n = consumerNumberOf(r);
           if (!n || !mine.has(n)) { refuse(NOT_YOURS); continue; }
           if (old && consumerNumberOf(old) !== n) { refuse('Record belongs to another home'); continue; }
+          if (c.table === 'surveys' && old) {
+            // A sent survey is final; only the office can reopen it
+            if (old.status === 'Submitted') {
+              const same = r.status === 'Submitted' && answersFingerprint(old) === answersFingerprint(r) && JSON.stringify(old.consent ?? null) === JSON.stringify(r.consent ?? null);
+              if (!same) { refuse('This survey has been sent and can no longer be changed'); continue; }
+            }
+            // Saved answers are final too (the consent form can still be filled in)
+            if (old.answersSavedAt && answersFingerprint(old) !== answersFingerprint(r)) {
+              refuse('The survey answers were saved and can no longer be changed');
+              continue;
+            }
+          }
           // A new installation needs a Feasible survey; ones already accepted may still be updated
           if (c.table === 'installations' && !old && !feasible.has(n)) {
             refuse('Do the site survey first. Only homes marked Feasible can be installed');

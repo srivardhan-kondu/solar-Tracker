@@ -2,6 +2,8 @@ import { Consumer, Installation, RoofType, ShadeLevel, SiteSurvey, SurveyConsent
 import { noTranslate, Translate } from '@/i18n/LanguageContext';
 import { hasGeo } from '@/lib/geoPhoto';
 import { isValidAadhaar } from '@/lib/aadhaar';
+import { answersLocked } from '@/lib/surveyLock';
+export { answersFingerprint, answersLocked, keepSavedAnswers } from '@/lib/surveyLock';
 
 export const ROOF_TYPES: { value: RoofType; label: string }[] = [
   { value: 'Concrete', label: 'Concrete roof' },
@@ -79,6 +81,8 @@ export const surveyFirstPartDone = (s: SiteSurvey) =>
  * Anything left empty there keeps what the survey already had.
  */
 export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurvey => {
+  // Answers already saved stay as they were
+  if (answersLocked(base)) return base;
   const last4 = parts.consent?.aadhaarLast4;
   const newLast4 = !!last4 && last4 !== base.consent?.aadhaarLast4;
   return {
@@ -94,6 +98,7 @@ export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurve
     surroundingsPhotos: parts.surroundingsPhotos.length ? parts.surroundingsPhotos : base.surroundingsPhotos,
     decision: parts.decision ?? base.decision,
     decisionNote: parts.decisionNote?.trim() ? parts.decisionNote : base.decisionNote,
+    answersSavedAt: parts.answersSavedAt ?? base.answersSavedAt,
     // A changed Aadhaar number means the consumer must sign the consent form again
     consent: newLast4 ? { ...base.consent, aadhaarLast4: last4, signature: undefined, signedAt: undefined } : base.consent,
   };
@@ -103,8 +108,8 @@ export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurve
 export const surveyPhotos = (s: SiteSurvey) =>
   [s.aadhaarPhoto, s.aadhaarBackPhoto, s.billPhoto, ...(s.roofPhotos ?? []), ...(s.surroundingsPhotos ?? [])].filter(Boolean) as SurveyPhoto[];
 
-/** Everything still needed before the survey can be sent. Empty list = ready. */
-export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTranslate): string[] => {
+/** The survey's answers still missing (everything except the consent form). Empty list = all answered. */
+export const surveyAnswersMissing = (s: SiteSurvey | undefined, t: Translate = noTranslate): string[] => {
   if (!s) return [t('Survey not started')];
   const out: string[] = [];
   if (!hasAadhaarNumber(s)) out.push(t('Aadhaar number (12 digits)'));
@@ -118,9 +123,16 @@ export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTransl
   if (s.surroundingsPhotos.length === 0) out.push(t('At least 1 photo of the surroundings'));
   if (!s.decision) out.push(t('Your decision: Feasible or Not feasible'));
   if (s.decision === 'Not Feasible' && !s.decisionNote?.trim()) out.push(t('Reason why it is not feasible'));
-  if (s.decision === 'Feasible') out.push(...consentMissing(s.consent, t));
   const noGeo = surveyPhotos(s).filter((p) => p && !hasGeo(p)).length;
   if (noGeo) out.push(t('{n} photo(s) have no location — remove and take again', { n: noGeo }));
+  return out;
+};
+
+/** Everything still needed before the survey can be sent. Empty list = ready. */
+export const surveyMissing = (s: SiteSurvey | undefined, t: Translate = noTranslate): string[] => {
+  if (!s) return [t('Survey not started')];
+  const out = surveyAnswersMissing(s, t);
+  if (s.decision === 'Feasible') out.push(...consentMissing(s.consent, t));
   return out;
 };
 
