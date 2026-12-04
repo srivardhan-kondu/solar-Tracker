@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Maximize2,
   ExternalLink,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Consumer, PhotoEvidence } from '@/types';
@@ -56,7 +57,10 @@ export const Consumer360Modal: React.FC<{
     rejectInstallation,
     currentUser,
     surveys,
+    deleteConsumer,
   } = useApp();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [activePhotoPreview, setActivePhotoPreview] = useState<PhotoEvidence | null>(null);
   const [surveyPreview, setSurveyPreview] = useState<LabelledPhoto | null>(null);
@@ -633,11 +637,58 @@ export const Consumer360Modal: React.FC<{
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors"
-          >{t("Close")}</button>
+        <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
+          {confirmDelete && (
+            <div className="p-3 rounded-xl bg-red-50 border-2 border-red-300 text-red-900 space-y-2" role="alert">
+              <div className="text-sm font-bold">{t('Delete {name} ({number})?', { name: consumer.name, number: consumer.consumerNumber })}</div>
+              <p className="text-xs">
+                {t('This removes the customer with their survey, installation and complaints, for everyone. Panels and inverters held for them go back to stock. This cannot be undone.')}
+              </p>
+              {deleteError && <p className="text-xs font-bold">{deleteError}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const r = deleteConsumer(consumer.consumerNumber);
+                    if (r.success) onClose();
+                    else setDeleteError(r.message);
+                  }}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {t('Yes, delete customer')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    setDeleteError(null);
+                  }}
+                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 rounded-lg text-xs font-bold"
+                >
+                  {t('Cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            {isAdminOrSuper && !confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="px-3 py-2 bg-white border border-red-300 hover:bg-red-50 text-red-700 rounded-lg text-xs font-bold flex items-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" />
+                {t('Delete customer')}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-colors"
+            >{t("Close")}</button>
+          </div>
         </div>
       </div>
 

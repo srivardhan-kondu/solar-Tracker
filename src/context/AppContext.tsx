@@ -104,6 +104,11 @@ interface AppContextType {
   saveVillage: (v: Omit<Village, 'id' | 'updatedBy' | 'updatedAt'> & { id?: string }) => void;
   /** Office: remove a village; it is taken away from every installer who had it */
   removeVillage: (id: string) => void;
+  /**
+   * Office only: delete a customer, with their survey, installation, complaints and problems.
+   * Panels and inverters held for them go back to stock. The history (audit log) is kept.
+   */
+  deleteConsumer: (consumerNumber: string) => { success: boolean; message: string };
   /** Office: onboard an employee with their details and sign-in PIN (saved on the server at once) */
   onboardUser: (p: NewPerson) => Promise<{ user: User } | { problems: Partial<Record<keyof NewPerson, string>> } | { error: string }>;
   /** Head office: switch a person off (they can no longer sign in) or back on */
@@ -954,6 +959,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const deleteConsumer = (consumerNumber: string): { success: boolean; message: string } => {
+    if (!isOfficeRole(currentUser.role)) return { success: false, message: t('Only office staff can delete a customer.') };
+    const consumer = consumers.find((c) => c.consumerNumber === consumerNumber);
+    if (!consumer) return { success: false, message: t('Customer not found.') };
+    const installIds = new Set(installations.filter((i) => i.consumerNumber === consumerNumber).map((i) => i.id));
+    const hadSurvey = surveys.some((s) => s.consumerNumber === consumerNumber);
+    const tickets = serviceTickets.filter((x) => x.consumerNumber === consumerNumber).length;
+
+    setConsumers((prev) => prev.filter((c) => c.consumerNumber !== consumerNumber));
+    setSurveys((prev) => prev.filter((s) => s.consumerNumber !== consumerNumber));
+    setInstallations((prev) => prev.filter((i) => i.consumerNumber !== consumerNumber));
+    setServiceTickets((prev) => prev.filter((x) => x.consumerNumber !== consumerNumber));
+    setExceptions((prev) => prev.filter((e) => e.consumerNumber !== consumerNumber));
+    // Panels and inverters held for this home go back to stock
+    const now = new Date().toISOString();
+    setInventory((prev) =>
+      prev.map((item) =>
+        item.linkedConsumerNumber === consumerNumber || (item.installationId && installIds.has(item.installationId))
+          ? { ...item, status: 'Available', linkedConsumerNumber: undefined, installationId: undefined, installedDate: undefined, lastUpdated: now }
+          : item
+      )
+    );
+    logAudit(
+      'DELETE_CONSUMER',
+      'Consumer',
+      consumerNumber,
+      `Customer ${consumer.name} (${consumerNumber}, ${consumer.village}) deleted by ${currentUser.name}.` +
+        (hadSurvey ? ' Their survey was deleted too.' : '') +
+        (installIds.size ? ' Their installation was deleted too; its panels and inverter went back to stock.' : '') +
+        (tickets ? ` ${tickets} complaint(s) deleted.` : '')
+    );
+    return { success: true, message: t('Customer deleted.') };
+  };
+
   // DCR Reconciliation (FR-DCR-001 to 010)
   const reconcileDCRFile = (
     records: { ula: string; dcrNumber: string }[],
@@ -1662,6 +1701,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setInstallerVillages,
         saveVillage,
         removeVillage,
+        deleteConsumer,
         onboardUser,
         setUserStatus,
         reconcileDCRFile,

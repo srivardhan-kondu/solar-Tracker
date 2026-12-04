@@ -18,6 +18,7 @@ const ACTION_LABEL: Record<string, string> = {
   SUBMIT_SURVEY: 'Site survey sent',
   REOPEN_SURVEY: 'Site survey reopened',
   UPDATE_MOBILE: 'Mobile number changed',
+  DELETE_CONSUMER: 'Customer deleted',
 };
 
 export const friendly = (code: string) =>

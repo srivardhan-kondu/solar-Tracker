@@ -1095,4 +1095,12 @@ export const TE: Record<string, string> = {
   'Check again': 'మళ్లీ చూడండి',
   'Checking…': 'చూస్తోంది…',
   'No location. Is Location turned on? Swipe down from the top of the screen and tap Location to turn it on, then tap Try again. If it is on, stand in the open.': 'లొకేషన్ లేదు. లొకేషన్ ఆన్‌లో ఉందా? స్క్రీన్ పై నుండి కిందికి స్వైప్ చేసి లొకేషన్ నొక్కి ఆన్ చేయండి, తర్వాత మళ్లీ ప్రయత్నించండి నొక్కండి. ఆన్‌లో ఉంటే, బయట ఖాళీ ప్రదేశంలో నిలబడండి.',
+  'Delete customer': 'కస్టమర్‌ను తొలగించండి',
+  'Yes, delete customer': 'అవును, కస్టమర్‌ను తొలగించండి',
+  'Delete {name} ({number})?': '{name} ({number}) ను తొలగించాలా?',
+  'This removes the customer with their survey, installation and complaints, for everyone. Panels and inverters held for them go back to stock. This cannot be undone.': 'ఇది కస్టమర్‌ను, వారి సర్వే, ఇన్‌స్టాలేషన్ మరియు ఫిర్యాదులతో సహా అందరికీ తొలగిస్తుంది. వారి కోసం ఉంచిన ప్యానెల్స్ మరియు ఇన్వర్టర్లు స్టాక్‌కు తిరిగి వెళ్తాయి. దీన్ని వెనక్కి తీసుకోలేరు.',
+  'Only office staff can delete a customer.': 'ఆఫీస్ సిబ్బంది మాత్రమే కస్టమర్‌ను తొలగించగలరు.',
+  'Customer not found.': 'కస్టమర్ కనబడలేదు.',
+  'Customer deleted.': 'కస్టమర్ తొలగించబడ్డారు.',
+  'Customer deleted': 'కస్టమర్ తొలగించబడ్డారు',
 };
