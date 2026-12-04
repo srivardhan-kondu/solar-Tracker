@@ -139,7 +139,7 @@ export const AppUpdateBanner: React.FC = () => {
 
   return (
     <div
-      className={`no-print sticky top-0 z-[70] px-4 py-3 text-base flex flex-wrap items-center gap-x-3 gap-y-2 ${
+      className={`no-print sticky top-0 z-[45] px-4 py-3 text-base flex flex-wrap items-center gap-x-3 gap-y-2 ${
         need === 'required' || phase.kind === 'error' ? 'bg-red-600 text-white' : 'bg-brand-600 text-white'
       }`}
       role="alert"

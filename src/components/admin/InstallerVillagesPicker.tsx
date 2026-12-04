@@ -78,7 +78,7 @@ export const InstallerVillagesPicker: React.FC<{ installer: User; onClose: () =>
           </div>
         )}
 
-        <ul className="flex-1 overflow-y-auto p-2">
+        <ul className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2">
           {villages.length === 0 && (
             <li className="p-4 text-base text-slate-600">{t('No villages yet. Add a village first.')}</li>
           )}
