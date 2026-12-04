@@ -999,7 +999,7 @@ const NewSurvey: React.FC<{
                 ))}
               </ul>
             )}
-            {!error.field && !notKept && <span className="block text-sm font-normal mt-0.5">{t('What you filled in stays on this phone. Try again in a moment.')}</span>}
+            {!error.field && !error.list && !notKept && <span className="block text-sm font-normal mt-0.5">{t('What you filled in stays on this phone. Try again in a moment.')}</span>}
           </span>
         </div>
       )}
