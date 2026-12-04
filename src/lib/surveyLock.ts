@@ -31,6 +31,18 @@ export const keepSavedAnswers = (locked: SiteSurvey, next: SiteSurvey): SiteSurv
   return out as unknown as SiteSurvey;
 };
 
+/** JSON with object keys sorted, so the same data always gives the same text (the database reorders keys) */
+export const stableJson = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object')
+    return `{${Object.keys(v as object)
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  return JSON.stringify(v ?? null);
+};
+
 /**
  * The answers, for comparing two copies of a survey. A photo is compared by its id and location,
  * not its link: the link changes when a photo taken offline is uploaded later.
@@ -41,7 +53,7 @@ export const answersFingerprint = (s: Record<string, unknown>) => {
     const { url: _url, ...rest } = p as Record<string, unknown>;
     return rest;
   };
-  return JSON.stringify(
+  return stableJson(
     ANSWER_FIELDS.map((f) => {
       const v = s[f];
       return Array.isArray(v) && f.endsWith('Photos') ? v.map(photo) : f.endsWith('Photo') ? photo(v) : v ?? null;
