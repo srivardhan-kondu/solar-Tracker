@@ -38,8 +38,9 @@ export const LocationCheck: React.FC = () => {
         setCheckingAgain(false);
         setState(err.code === err.PERMISSION_DENIED ? 'denied' : 'off');
       },
-      // Any recent fix will do here: this only checks that Location is on
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60 * 1000 }
+      // Any recent fix will do: this only checks that Location is on. High accuracy, like the camera:
+      // a phone set to GPS only gives no answer to a low-accuracy request
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5 * 60 * 1000 }
     );
   }, []);
 
