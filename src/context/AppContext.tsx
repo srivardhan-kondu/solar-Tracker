@@ -32,6 +32,7 @@ import {
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
 import { isOfficeRole } from '@/lib/access';
+import { cleanAddressPart } from '@/lib/homeAddress';
 import { answersLocked, canInstall, keepSavedAnswers, mergeSurveyParts, reopenBlocker, surveyAnswersMissing, surveyMissing, surveyPhotos } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
 import { useAuth } from '@/components/auth/AuthGate';
@@ -126,6 +127,8 @@ interface AppContextType {
   updateConsumerMobile: (consumerNumber: string, newMobile: string) => { success: boolean; message: string };
   /** Office only: send a survey back to the installer to be done again */
   reopenSurvey: (consumerNumber: string, reason: string) => { success: boolean; message: string };
+  /** The home's house number, street and colony (Part 1 of the survey) */
+  updateHomeAddress: (consumerNumber: string, address: { houseNumber: string; street: string; colony: string }) => void;
   /** Head office / office staff only: change the answers of a completed (or sent) survey */
   officeEditSurvey: (consumerNumber: string, edited: SiteSurvey) => { success: boolean; message: string };
   /**
@@ -140,6 +143,10 @@ export interface NewHomeDetails {
   mobile: string;
   /** Optional second number */
   alternateMobile: string;
+  /** Needed; street and colony may be empty */
+  houseNumber: string;
+  street: string;
+  colony: string;
   state: string;
   village: string;
   mandal: string;
@@ -1324,6 +1331,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: t('Mobile number updated.') };
   };
 
+  const updateHomeAddress = (consumerNumber: string, address: { houseNumber: string; street: string; colony: string }) => {
+    const home = consumers.find((c) => c.consumerNumber === consumerNumber);
+    if (!home) return;
+    if (currentUser.role === 'Installer' && home.assignedInstallerId !== currentUser.id) return;
+    const next = {
+      houseNumber: cleanAddressPart(address.houseNumber) || undefined,
+      street: cleanAddressPart(address.street) || undefined,
+      colony: cleanAddressPart(address.colony) || undefined,
+    };
+    if ((home.houseNumber ?? undefined) === next.houseNumber && (home.street ?? undefined) === next.street && (home.colony ?? undefined) === next.colony) return;
+    setConsumers((prev) => prev.map((c) => (c.consumerNumber === consumerNumber ? { ...c, ...next } : c)));
+  };
+
   const officeEditSurvey = (consumerNumber: string, edited: SiteSurvey): { success: boolean; message: string } => {
     if (!isOfficeRole(currentUser.role)) return { success: false, message: t('Only the head office or office staff can change a completed survey.') };
     const survey = surveys.find((s) => s.consumerNumber === consumerNumber);
@@ -1650,6 +1670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         saveSurveyAnswers,
         reopenSurvey,
         officeEditSurvey,
+        updateHomeAddress,
         startOwnSurvey,
         updateConsumerMobile,
       }}

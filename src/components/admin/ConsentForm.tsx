@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Eraser, FileSignature, Printer, X } from 'lucide-react';
 import { useLang } from '@/i18n/LanguageContext';
+import { homeAddress } from '@/lib/homeAddress';
 import { Consumer, SurveyConsent } from '@/types';
 import { COMPANY } from '@/lib/company';
 import { printPage } from '@/lib/nativeApp';
@@ -16,8 +17,6 @@ const btnBack =
   'px-5 py-3 border border-slate-300 bg-white rounded-xl text-base font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-2';
 
 /** Address to start from, so the installer only needs to add the house details */
-export const defaultAddress = (c?: Consumer) =>
-  c ? [c.village, c.mandal && `${c.mandal} Mandal`, c.district && `${c.district} District`].filter(Boolean).join(', ') : '';
 
 const dateOf = (iso?: string) => {
   if (!iso) return '';
@@ -329,20 +328,23 @@ export const ConsentSection: React.FC<{
 }> = ({ consumer, consumerNumber, consent, collectedBy, onChange }) => {
   const { t } = useLang();
   const [screen, setScreen] = useState<'sign' | 'view' | null>(null);
-  const c: SurveyConsent = { address: defaultAddress(consumer), ...consent };
-  const signed = !!c.signature;
+  // The address comes from Part 1 (house number, street, colony and the village): it is not typed again here.
+  // A form already signed keeps the address the consumer signed.
+  const fromPartOne = homeAddress(consumer);
+  const signed = !!consent?.signature;
+  const c: SurveyConsent = { ...consent, address: signed ? consent?.address || fromPartOne : fromPartOne };
   // The Aadhaar number is typed in Part 1 of the survey, but it is printed on this form
   const detailsMissing = [
     ...consentMissing({ ...c, signature: 'x' }, t),
     ...(hasAadhaarLast4({ consent: c }) ? [] : [t('Aadhaar number: last 4 digits')]),
   ];
 
-  // Keep the starting address, so it counts as filled in
-  const needsAddress = consent?.address === undefined && !!c.address;
+  // Keep the survey's copy in step with Part 1, so the printed form shows it
+  const addressChanged = !signed && !!fromPartOne && consent?.address !== fromPartOne;
   useEffect(() => {
-    if (needsAddress) onChange(c);
+    if (addressChanged) onChange(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsAddress]);
+  }, [addressChanged, fromPartOne]);
 
   // Any change to the details means the consumer must sign again
   const set = (change: Partial<SurveyConsent>) => onChange({ ...c, ...change, signature: undefined, signedAt: undefined });
@@ -381,10 +383,11 @@ export const ConsentSection: React.FC<{
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <label className="block space-y-1.5 sm:col-span-2">
-          <span className="text-base font-bold text-slate-800">{t('Full address (house number, street, village)')}</span>
-          <textarea value={c.address || ''} onChange={(e) => set({ address: e.target.value })} rows={2} className={input} />
-        </label>
+        <div className="block space-y-1.5 sm:col-span-2">
+          <span className="text-base font-bold text-slate-800">{t('Address')}</span>
+          <div className="px-4 py-3 bg-slate-100 border-2 border-slate-200 rounded-xl text-base text-slate-800">{c.address || '—'}</div>
+          <span className="block text-sm text-slate-500">{t('Taken from Part 1 (house number, street, colony, village). No need to type it again.')}</span>
+        </div>
         <label className="block space-y-1.5">
           <span className="text-base font-bold text-slate-800">{t('Roof area given for the panels (square feet)')}</span>
           <input

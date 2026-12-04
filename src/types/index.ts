@@ -105,6 +105,10 @@ export interface Consumer {
   alternateMobile?: string;
   /** Missing on older homes: they are all in Andhra Pradesh */
   state?: string;
+  /** House number, from Part 1 of the survey (needed); street and colony are optional */
+  houseNumber?: string;
+  street?: string;
+  colony?: string;
   village: string;
   mandal: string;
   district: string;

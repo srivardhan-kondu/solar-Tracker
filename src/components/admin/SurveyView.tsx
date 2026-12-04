@@ -755,8 +755,46 @@ interface PendingNewSurvey {
   mobile: string;
   alternateMobile: string;
   place: PlaceChoice;
+  /** Missing on drafts kept before the address was asked */
+  address?: HomeAddressInput;
   parts: SiteSurvey;
 }
+
+type HomeAddressInput = { houseNumber: string; street: string; colony: string };
+const noAddress: HomeAddressInput = { houseNumber: '', street: '', colony: '' };
+
+/** House number (needed), street and colony (optional): printed on the consent form, so it is typed only here */
+const AddressFields: React.FC<{ value: HomeAddressInput; onChange: (v: HomeAddressInput) => void; onBlur?: () => void; houseError?: boolean }> = ({
+  value,
+  onChange,
+  onBlur,
+  houseError,
+}) => {
+  const { t } = useLang();
+  const box = (key: keyof HomeAddressInput, label: string, required: boolean, placeholder: string) => (
+    <label className="block space-y-1.5">
+      <span className="text-base font-bold text-slate-800">
+        {label}
+        {required ? <Req /> : <span className="font-normal text-slate-500"> ({t('optional')})</span>}
+      </span>
+      <input
+        value={value[key]}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+        onBlur={onBlur}
+        autoComplete="off"
+        placeholder={placeholder}
+        className={`${fieldCls} ${key === 'houseNumber' && houseError ? 'border-red-400' : 'border-slate-300'}`}
+      />
+    </label>
+  );
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {box('houseNumber', t('House number'), true, t('e.g. 4-56/1'))}
+      {box('street', t('Street'), false, t('e.g. Temple Street'))}
+      {box('colony', t('Colony'), false, t('e.g. Gandhi Nagar'))}
+    </div>
+  );
+};
 
 /**
  * A big "New survey" button. It opens one screen with the home's details and the whole survey,
@@ -780,6 +818,7 @@ const NewSurvey: React.FC<{
   const [mobile, setMobile] = useState('');
   const [alternateMobile, setAlternateMobile] = useState('');
   const [place, setPlace] = useState<PlaceChoice>(noPlace);
+  const [address, setAddress] = useState<HomeAddressInput>(noAddress);
   const [parts, setParts] = useState<SiteSurvey>(() => emptyParts(currentUser.id, currentUser.name));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string; list?: string[] } | null>(null);
@@ -799,6 +838,7 @@ const NewSurvey: React.FC<{
         setMobile(p.mobile);
         setAlternateMobile(p.alternateMobile);
         setPlace(p.place);
+        setAddress(p.address ?? noAddress);
         setParts(p.parts);
         setFormOpen(true);
       }
@@ -811,14 +851,14 @@ const NewSurvey: React.FC<{
   // Keep it on the phone as the installer fills it in
   useEffect(() => {
     if (!loaded || !formOpen) return;
-    const p: PendingNewSurvey = { number, name, mobile, alternateMobile, place, parts };
+    const p: PendingNewSurvey = { number, name, mobile, alternateMobile, place, address, parts };
     try {
       localStorage.setItem(pendingKey(currentUser.id), JSON.stringify(p));
       setNotKept(false);
     } catch {
       setNotKept(true);
     }
-  }, [loaded, formOpen, number, name, mobile, alternateMobile, place, parts, currentUser.id]);
+  }, [loaded, formOpen, number, name, mobile, alternateMobile, place, address, parts, currentUser.id]);
 
   const placeDone = placeComplete(place);
   const stampNumber = number.trim().toUpperCase();
@@ -849,12 +889,13 @@ const NewSurvey: React.FC<{
     setMobile('');
     setAlternateMobile('');
     setPlace(noPlace);
+    setAddress(noAddress);
     setParts(emptyParts(currentUser.id, currentUser.name));
     setError(null);
   };
 
   const hasWork =
-    !!(number || name || mobile || alternateMobile || place.district || parts.aadhaarNumber || parts.aadhaarPhoto || parts.aadhaarBackPhoto) ||
+    !!(number || name || mobile || alternateMobile || place.district || address.houseNumber || parts.aadhaarNumber || parts.aadhaarPhoto || parts.aadhaarBackPhoto) ||
     !!(parts.billPhoto || parts.roofType || parts.shadeLevel || parts.decision) ||
     parts.roofPhotos.length > 0 ||
     parts.surroundingsPhotos.length > 0;
@@ -873,6 +914,8 @@ const NewSurvey: React.FC<{
       ? 'mandal'
       : !place.village.trim()
       ? 'village'
+      : !address.houseNumber.trim()
+      ? 'houseNumber'
       : !number.trim()
       ? 'consumerNumber'
       : !name.trim()
@@ -883,6 +926,7 @@ const NewSurvey: React.FC<{
     // Everything marked * must be filled in before the survey can be saved
     const list: string[] = [];
     if (!placeDone) list.push(t('Where is the home? (state, district, mandal, village)'));
+    if (!address.houseNumber.trim()) list.push(t('House number'));
     if (!number.trim()) list.push(t('Consumer number'));
     if (!name.trim()) list.push(t('Name on the Aadhaar card'));
     else if (!isValidPersonName(name)) list.push(t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'));
@@ -915,6 +959,7 @@ const NewSurvey: React.FC<{
         name,
         mobile,
         alternateMobile,
+        ...address,
         ...placeText(place),
         // The application (ULA) number is no longer asked in the survey; the office adds it later if needed
         ula: '',
@@ -1011,8 +1056,15 @@ const NewSurvey: React.FC<{
       )}
 
       <div className="space-y-5">
-        <SubPart num={1} required title={t('Where is the home?')} done={placeDone} hint={t('Choose the village first. Its address is printed on every photo.')}>
+        <SubPart
+          num={1}
+          required
+          title={t('Where is the home?')}
+          done={placeDone && !!address.houseNumber.trim()}
+          hint={t('Choose the village and type the house number. This address is printed on every photo and on the consent form.')}
+        >
           <PlacePicker value={place} onChange={setPlace} errorField={error?.field} />
+          <AddressFields value={address} onChange={setAddress} houseError={error?.field === 'houseNumber'} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
             <div className="block space-y-1.5">
               <span className="text-base font-bold text-slate-800">{t('Solar size')}</span>
@@ -1122,6 +1174,33 @@ const NewSurvey: React.FC<{
         </div>
       </div>
     </form>
+  );
+};
+
+/** The address of a home already on the list: saved to the home when a box is left */
+const HomeAddressEditor: React.FC<{ consumer: Consumer }> = ({ consumer }) => {
+  const { t } = useLang();
+  const { updateHomeAddress } = useApp();
+  const [value, setValue] = useState<HomeAddressInput>(() => ({
+    houseNumber: consumer.houseNumber ?? '',
+    street: consumer.street ?? '',
+    colony: consumer.colony ?? '',
+  }));
+  const save = () => updateHomeAddress(consumer.consumerNumber, value);
+  return (
+    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+      <div>
+        <div className="text-base font-bold text-slate-900">{t('Home address')}</div>
+        <div className="text-sm text-slate-600">
+          {[consumer.village, consumer.mandal && t('{name} mandal', { name: consumer.mandal }), consumer.district && t('{name} district', { name: consumer.district })]
+            .filter(Boolean)
+            .join(', ')}
+          {' · '}
+          {t('Printed on the consent form.')}
+        </div>
+      </div>
+      <AddressFields value={value} onChange={setValue} onBlur={save} houseError={!value.houseNumber.trim()} />
+    </div>
   );
 };
 
@@ -1433,6 +1512,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           </span>
         </div>
         <Section num={1} title={t('Survey')} done={surveyAnswersMissing(officeEdit).length === 0} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
+          {consumer && <HomeAddressEditor key={consumer.consumerNumber} consumer={consumer} />}
           <SurveyFields
             s={officeEdit}
             update={(change) => {
@@ -1524,7 +1604,10 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   };
   const missing = surveyMissing(s, t);
   const locked = answersLocked(s);
-  const answersMissing = surveyAnswersMissing(s, t);
+  // The house number is part of Part 1 too (it is kept on the home, not the survey)
+  const noHouseNumber = !!consumer && !consumer.houseNumber?.trim();
+  const answersMissing = [...(noHouseNumber ? [t('House number')] : []), ...surveyAnswersMissing(s, t)];
+  const sendMissing = [...(noHouseNumber ? [t('House number')] : []), ...missing];
 
   // Step 1: all the answers at once. After this they cannot be changed.
   const handleSaveAnswers = () => {
@@ -1540,7 +1623,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   };
 
   const handleSend = () => {
-    if (missing.length) return;
+    if (sendMissing.length) return;
     const confirmText =
       s.decision === 'Feasible'
         ? t('Send this survey as FEASIBLE? The home will move on to installation. You cannot change it after sending.')
@@ -1571,6 +1654,8 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       <Section num={1} title={t('Survey')} done={locked || surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
         {locked ? (
           <div className="space-y-3">
+            {/* Older homes may have no house number yet: it can still be added once */}
+            {noHouseNumber && consumer && <HomeAddressEditor key={consumer.consumerNumber} consumer={consumer} />}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 flex items-center gap-2">
               <Lock className="w-4 h-4 flex-shrink-0" />
               {isOffice
@@ -1582,7 +1667,10 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
             {editButton}
           </div>
         ) : (
-          <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
+          <div className="space-y-4">
+            {consumer && <HomeAddressEditor key={consumer.consumerNumber} consumer={consumer} />}
+            <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
+          </div>
         )}
       </Section>
 
@@ -1648,11 +1736,11 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       {/* Send */}
       {locked && (
       <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
-        {missing.length > 0 ? (
+        {sendMissing.length > 0 ? (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-base text-amber-900">
             <div className="font-bold mb-1">{t('Before you can send, please finish:')}</div>
             <ul className="list-disc pl-5 space-y-0.5">
-              {missing.map((m) => (
+              {sendMissing.map((m) => (
                 <li key={m}>{m}</li>
               ))}
             </ul>
@@ -1675,7 +1763,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           </button>
           <button
             onClick={handleSend}
-            disabled={missing.length > 0}
+            disabled={sendMissing.length > 0}
             className={btnPrimary.replace('bg-brand-600 hover:bg-brand-700', 'bg-emerald-600 hover:bg-emerald-700')}
           >
             <Send className="w-5 h-5" />

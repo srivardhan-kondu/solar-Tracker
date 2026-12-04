@@ -10,6 +10,7 @@ import { surveyVillageCheck } from './settings';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
 import { isValidPersonName } from '@/lib/personName';
 import { answersFingerprint, stableJson } from '@/lib/surveyLock';
+import { cleanAddressPart } from '@/lib/homeAddress';
 
 /**
  * What each person may see and change. The phone applies the same rules on screen;
@@ -272,6 +273,10 @@ export interface NewHomeDetails {
   mobile: string;
   /** Optional second number */
   alternateMobile: string;
+  /** Needed; street and colony may be empty */
+  houseNumber: string;
+  street: string;
+  colony: string;
   state: string;
   village: string;
   mandal: string;
@@ -351,6 +356,11 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   if (district.length < 2) return { problem: 'Please choose the district.', field: 'district' };
   if (mandal.length < 2) return { problem: 'Please choose the mandal.', field: 'mandal' };
   if (village.length < 2) return { problem: 'Please choose the village.', field: 'village' };
+  const houseNumber = cleanAddressPart(details.houseNumber);
+  if (!houseNumber) return { problem: 'Please type the house number.', field: 'houseNumber' };
+  const street = cleanAddressPart(details.street);
+  const colony = cleanAddressPart(details.colony);
+  const address = { houseNumber, ...(street ? { street } : {}), ...(colony ? { colony } : {}) };
   const place = { state, village, mandal, district, label: `${village} (${mandal} mandal, ${district} district, ${state})` };
 
   const home = await findHome(consumerNumber);
@@ -368,6 +378,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
       ...(home.mobile?.trim() ? {} : { mobile }),
       ...(home.alternateMobile?.trim() || !alternateMobile ? {} : { alternateMobile }),
       ...(home.village?.trim() ? {} : { state: place.state, village: place.village, mandal: place.mandal, district: place.district }),
+      ...(home.houseNumber?.trim() ? {} : address),
       ...(home.capacityKw > 0 ? {} : { capacityKw }),
       ...(home.ula?.trim() || !ula ? {} : { ula }),
     };
@@ -392,6 +403,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
     village: place.village,
     mandal: place.mandal,
     district: place.district,
+    ...address,
     division: user.division ?? '',
     ula,
     status: 'Assigned',
