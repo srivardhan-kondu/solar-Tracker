@@ -32,6 +32,7 @@ import {
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
 import { isOfficeRole } from '@/lib/access';
+import { writeAccessFor } from '@/lib/writeAccess';
 import { cleanAddressPart } from '@/lib/homeAddress';
 import { answersLocked, canInstall, keepSavedAnswers, mergeSurveyParts, reopenBlocker, surveyAnswersMissing, surveyMissing, surveyPhotos } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
@@ -1561,6 +1562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     paused: !isOnline,
     onSignedOut: signedOutByServer,
     onRefused: (r) => setRefusedChanges((prev) => [...prev, ...r]),
+    access: writeAccessFor(sessionUser?.role),
   });
 
   // Try failed photo uploads again now and then

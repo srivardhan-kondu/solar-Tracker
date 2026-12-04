@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AllData, chronological, CollectionKey, DbRecord, TABLE_NAMES, TableChanges, TableName, TABLES } from './tables';
+import { WriteAccess } from './writeAccess';
 
 /**
  * Keeps the app's lists in step with the database.
@@ -101,6 +102,18 @@ const oldDeviceData = (): Pending | null => {
   return p;
 };
 
+/** Leave out the changes this person may not make: the server would only refuse them */
+const allowedOnly = (p: Pending, access: WriteAccess): Pending => {
+  const out: Pending = {};
+  for (const t of TABLE_NAMES) {
+    const c = p[t];
+    if (!c || !access.canWrite(t)) continue;
+    const deletes = access.canDelete ? c.deletes : [];
+    if (c.upserts.length || deletes.length) out[t] = { upserts: c.upserts, deletes };
+  }
+  return out;
+};
+
 type Snapshot = Record<TableName, Map<string, string>>;
 
 const snapshotOf = (data: Partial<AllData>): Snapshot => {
@@ -117,8 +130,11 @@ export const useServerSync = ({
   paused,
   onSignedOut,
   onRefused,
+  access,
 }: {
   collections: AllData;
+  /** What this person may change; anything else is never sent */
+  access: WriteAccess;
   setters: Record<CollectionKey, (rows: DbRecord[]) => void>;
   paused: boolean;
   /** The server no longer knows who this is (signed out elsewhere, or 30 days passed) */
@@ -142,6 +158,8 @@ export const useServerSync = ({
   settersRef.current = setters;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  const accessRef = useRef(access);
+  accessRef.current = access;
   const callbacks = useRef({ onSignedOut, onRefused });
   callbacks.current = { onSignedOut, onRefused };
 
@@ -169,6 +187,13 @@ export const useServerSync = ({
     if (pausedRef.current) {
       setSyncState('not_saved');
       return false;
+    }
+    // Also clears out changes kept on this phone from before this check existed
+    pending.current = allowedOnly(pending.current, accessRef.current);
+    if (isEmpty(pending.current)) {
+      savePending();
+      setSyncState('saved');
+      return true;
     }
     flushing.current = true;
     setSyncState('saving');
@@ -255,7 +280,7 @@ export const useServerSync = ({
   const deps = TABLE_NAMES.map((t) => collections[TABLES[t].collection]);
   useEffect(() => {
     if (!ready.current || !snapshot.current) return;
-    const changes: Pending = {};
+    let changes: Pending = {};
     for (const t of TABLE_NAMES) {
       const rows = collections[TABLES[t].collection];
       const before = snapshot.current[t];
@@ -270,6 +295,7 @@ export const useServerSync = ({
       snapshot.current[t] = now;
       if (upserts.length || deletes.length) changes[t] = { upserts, deletes };
     }
+    changes = allowedOnly(changes, accessRef.current);
     if (isEmpty(changes)) return;
     version.current++;
     pending.current = merge(pending.current, changes);
