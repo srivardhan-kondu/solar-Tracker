@@ -24,6 +24,7 @@ import { useApp } from '@/context/AppContext';
 import { canSeeTab, isOfficeRole } from '@/lib/access';
 import { needsSurvey } from '@/lib/survey';
 import { useBackClose } from '@/lib/backNav';
+import { useKeyboardOpen } from '@/lib/useKeyboardOpen';
 
 interface AppSidebarProps {
   currentTab: string;
@@ -35,6 +36,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ currentTab, setCurrentTa
   const { exceptions, dcrRecords, currentUser, consumers, surveys, installations, users } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   useBackClose(moreOpen, () => setMoreOpen(false));
+  // Hide the bottom bar while typing, so it never covers the box being typed in
+  const typing = useKeyboardOpen();
 
   // Esc closes the "More" sheet
   useEffect(() => {
@@ -172,7 +175,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ currentTab, setCurrentTa
           <>
             <nav
               aria-label={t("Main menu")}
-              className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t-2 border-slate-200 flex pb-[env(safe-area-inset-bottom)]"
+              className={`no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t-2 border-slate-200 pb-[env(safe-area-inset-bottom)] ${
+                typing ? 'hidden' : 'flex'
+              }`}
             >
               {barItems.map((item) => {
                 const Icon = item.icon;
