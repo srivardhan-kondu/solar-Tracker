@@ -69,7 +69,7 @@ export const SurveySummary: React.FC<{
       : []),
     ...(survey.decisionNote?.trim() ? ([['Installer notes', survey.decisionNote.trim()]] as [string, string][]) : []),
     ['Surveyed by', survey.surveyorName],
-    answersOnly ? ['Answers saved on', survey.answersSavedAt || '—'] : ['Sent on', survey.submittedAt || '—'],
+    answersOnly ? ['Completed on', survey.answersSavedAt || '—'] : ['Sent on', survey.submittedAt || '—'],
   ];
 
   return (

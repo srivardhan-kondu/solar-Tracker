@@ -31,6 +31,7 @@ import {
 } from '@/data/seedData';
 import { useLang } from '@/i18n/LanguageContext';
 import { IS_DEMO } from '@/lib/mode';
+import { isOfficeRole } from '@/lib/access';
 import { answersLocked, canInstall, keepSavedAnswers, mergeSurveyParts, reopenBlocker, surveyAnswersMissing, surveyMissing, surveyPhotos } from '@/lib/survey';
 import { Refusal, SyncState, uploadPhoto, useServerSync } from '@/lib/serverSync';
 import { useAuth } from '@/components/auth/AuthGate';
@@ -125,6 +126,8 @@ interface AppContextType {
   updateConsumerMobile: (consumerNumber: string, newMobile: string) => { success: boolean; message: string };
   /** Office only: send a survey back to the installer to be done again */
   reopenSurvey: (consumerNumber: string, reason: string) => { success: boolean; message: string };
+  /** Head office / office staff only: change the answers of a completed (or sent) survey */
+  officeEditSurvey: (consumerNumber: string, edited: SiteSurvey) => { success: boolean; message: string };
   /**
    * Installer: "New survey" on any home, with its details. The office does not need to assign it. Needs internet.
    */
@@ -1321,6 +1324,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: t('Mobile number updated.') };
   };
 
+  const officeEditSurvey = (consumerNumber: string, edited: SiteSurvey): { success: boolean; message: string } => {
+    if (!isOfficeRole(currentUser.role)) return { success: false, message: t('Only the head office or office staff can change a completed survey.') };
+    const survey = surveys.find((s) => s.consumerNumber === consumerNumber);
+    if (!survey) return { success: false, message: t('Survey not started') };
+    const sent = survey.status === 'Submitted';
+    // A sent survey's decision decides installation, so it is changed only by reopening the survey
+    if (sent && edited.decision !== survey.decision)
+      return { success: false, message: t('The decision of a sent survey cannot be changed here. Use "Reopen survey" instead.') };
+    // A completed survey stays complete
+    const missing = sent ? surveyMissing(edited, t) : surveyAnswersMissing(edited, t);
+    if (missing.length) return { success: false, message: t('Please finish: {list}', { list: missing.join(', ') }) };
+    const timestamp = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    setSurveys((prev) =>
+      prev.map((s) =>
+        s.consumerNumber === consumerNumber
+          ? {
+              ...s,
+              aadhaarNumber: edited.aadhaarNumber,
+              aadhaarPhoto: edited.aadhaarPhoto,
+              aadhaarBackPhoto: edited.aadhaarBackPhoto,
+              billPhoto: edited.billPhoto,
+              roofType: edited.roofType,
+              roofPhotos: edited.roofPhotos,
+              shadeLevel: edited.shadeLevel,
+              shadeSources: edited.shadeSources,
+              surroundingsPhotos: edited.surroundingsPhotos,
+              decision: edited.decision,
+              decisionNote: edited.decisionNote,
+              consent: edited.consent,
+              answersSavedAt: s.answersSavedAt ?? timestamp,
+              officeEditedBy: currentUser.name,
+              officeEditedAt: timestamp,
+            }
+          : s
+      )
+    );
+    logAudit('EDIT_SURVEY', 'Consumer', consumerNumber, `Completed site survey changed by ${currentUser.name} (${currentUser.role}).`);
+    return { success: true, message: t('Changes saved.') };
+  };
+
   const reopenSurvey = (consumerNumber: string, reason: string): { success: boolean; message: string } => {
     if (currentUser.role !== 'Admin' && currentUser.role !== 'Super Admin')
       return { success: false, message: t('Only office staff can reopen a survey.') };
@@ -1606,6 +1649,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitSurvey,
         saveSurveyAnswers,
         reopenSurvey,
+        officeEditSurvey,
         startOwnSurvey,
         updateConsumerMobile,
       }}

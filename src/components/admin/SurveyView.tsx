@@ -14,6 +14,8 @@ import {
   X,
   XCircle,
   Lock,
+  Pencil,
+  Save,
 } from 'lucide-react';
 import { noTranslate, useLang } from '@/i18n/LanguageContext';
 import { useApp } from '@/context/AppContext';
@@ -760,7 +762,11 @@ interface PendingNewSurvey {
  * A big "New survey" button. It opens one screen with the home's details and the whole survey,
  * in the order the installer collects them. The office does not need to assign the home first.
  */
-const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string) => void; onOpenPhoto: (p: LabelledPhoto) => void }> = ({
+const NewSurvey: React.FC<{
+  /** openIt: go to the home's survey (completed); otherwise stay on the list (draft) */
+  onStarted: (consumerNumber: string, message: string, openIt: boolean) => void;
+  onOpenPhoto: (p: LabelledPhoto) => void;
+}> = ({
   onStarted,
   onOpenPhoto,
 }) => {
@@ -858,7 +864,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     close();
   };
 
-  const submit = async () => {
+  /** draft: save what is filled in, to finish later. completed: everything marked * is needed, then the answers are fixed. */
+  const submit = async (mode: 'draft' | 'completed') => {
     if (busy) return;
     const missing = !place.district.trim()
       ? 'district'
@@ -879,20 +886,27 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     if (!number.trim()) list.push(t('Consumer number'));
     if (!name.trim()) list.push(t('Name on the Aadhaar card'));
     else if (!isValidPersonName(name)) list.push(t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'));
-    // In the order of the form: the mobile number comes after the bill
-    const answers = surveyAnswersMissing(parts, t);
+    // In the order of the form: the mobile number comes after the bill. A draft needs only the home's details.
+    const answers = mode === 'completed' ? surveyAnswersMissing(parts, t) : [];
     const afterBill = answers.filter((m) => [t('Aadhaar number (12 digits)'), t('Aadhaar card photo (front)'), t('Aadhaar card photo (back)'), t('Electricity bill photo')].includes(m));
     list.push(...afterBill);
     if (!mobile.trim()) list.push(t('Mobile number'));
     list.push(...answers.filter((m) => !afterBill.includes(m)));
     const field = missing ?? (name.trim() && !isValidPersonName(name) ? 'name' : undefined);
     if (list.length) {
-      setError({ message: t('Please fill in everything marked * before saving:'), field, list });
+      setError({
+        message:
+          mode === 'completed'
+            ? t('Some fields marked * are empty. Fill them in, or tap "Save as draft" to finish later:')
+            : t('To save a draft, fill in at least the home details:'),
+        field,
+        list,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setError(null);
-    if (!window.confirm(t('Save this survey? After saving, the answers and photos cannot be changed.'))) return;
+    if (mode === 'completed' && !window.confirm(t('Save this survey as completed? After saving, the answers and photos cannot be changed.'))) return;
     setBusy(true);
     setError(null);
     const res = await startOwnSurvey(
@@ -905,8 +919,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         // The application (ULA) number is no longer asked in the survey; the office adds it later if needed
         ula: '',
       },
-      // Saved answers are fixed from now on
-      { ...parts, answersSavedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) }
+      // A completed survey's answers are fixed from now on; a draft can still be edited
+      mode === 'completed' ? { ...parts, answersSavedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) } : parts
     );
     setBusy(false);
     if (!res.ok) {
@@ -921,7 +935,10 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
         ? t("This home's survey was already sent, so nothing new was saved.")
         : res.alreadyYours
         ? t('This home was already on your list. What you filled in is saved.')
-        : t('Saved. Check the survey below, then send it.')
+        : mode === 'draft'
+        ? t('Saved as draft. Tap "Edit draft" on the home to finish it.')
+        : t('Saved. Check the survey below, then send it.'),
+      mode === 'completed'
     );
   };
 
@@ -955,7 +972,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void submit('completed');
       }}
       className="bg-white rounded-2xl border-2 border-brand-200 p-4 sm:p-5 space-y-5"
     >
@@ -1084,14 +1101,20 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
 
       <div className="pt-5 border-t-2 border-slate-200 space-y-2">
         <p className="text-sm text-slate-600">
+          {t('Not finished? "Save as draft" keeps it, and you can edit it later.')}{' '}
           {parts.decision === 'Feasible'
-            ? t('Saving needs everything marked *. After saving, the answers cannot be changed. Then the consumer signs the consent form and you send the survey.')
-            : t('Saving needs everything marked *. After saving, the answers cannot be changed. Then you send the survey.')}
+            ? t('"Save survey as completed" needs everything marked *. After that the answers cannot be changed; the consumer signs the consent form and you send the survey.')
+            : t('"Save survey as completed" needs everything marked *. After that the answers cannot be changed, and you send the survey.')}
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
           <button type="submit" disabled={busy} className={btnPrimary}>
-            {busy ? t('Please wait…') : t('Save and continue')}
+            <Lock className="w-5 h-5" />
+            {busy ? t('Please wait…') : t('Save survey as completed')}
             {!busy && <ArrowRight className="w-5 h-5" />}
+          </button>
+          <button type="button" disabled={busy} onClick={() => void submit('draft')} className={btnBack}>
+            <Save className="w-5 h-5" />
+            {t('Save as draft')}
           </button>
           <button type="button" onClick={cancel} className={btnBack}>
             {t('Cancel')}
@@ -1106,7 +1129,8 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
 
 export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoToInstallation }) => {
   const { t } = useLang();
-  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, saveSurveyAnswers, storageFull, installerNewSurvey } = useApp();
+  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, saveSurveyAnswers, officeEditSurvey, storageFull, installerNewSurvey } = useApp();
+  const isOffice = isOfficeRole(currentUser.role);
   // "New survey" can be switched off on the server (INSTALLER_NEW_SURVEY=false)
   const canStartOwn = currentUser.role === 'Installer' && installerNewSurvey;
   const [openNum, setOpenNum] = useState<string | null>(null);
@@ -1117,6 +1141,10 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   const [sendError, setSendError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<{ message: string; feasible: boolean } | null>(null);
   const [listMsg, setListMsg] = useState<string | null>(null);
+  // Head office / office staff changing a completed survey: a copy, saved only when they tap "Save changes"
+  const [officeEdit, setOfficeEdit] = useState<SiteSurvey | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  useBackClose(!!officeEdit, () => setOfficeEdit(null));
 
   // Load the map now, while there is internet, so photos can be checked later without it
   useEffect(() => {
@@ -1143,6 +1171,8 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
     setListMsg(null);
     setSendError(null);
     setJustSent(null);
+    setOfficeEdit(null);
+    setEditError(null);
     window.scrollTo({ top: 0 });
   };
 
@@ -1213,8 +1243,8 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
 
         {canStartOwn && (
           <NewSurvey
-            onStarted={(num, msg) => {
-              open(num);
+            onStarted={(num, msg, openIt) => {
+              open(openIt ? num : null);
               setListMsg(msg);
             }}
             onOpenPhoto={setPreview}
@@ -1255,14 +1285,22 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
                       )}
                     </div>
                     <ReopenedNotice survey={draft} />
-                    {draft && (
-                      <div className="text-sm font-semibold text-amber-800 bg-amber-50 rounded-lg px-3 py-1.5">
-                        {t('Started — {n} things left', { n: surveyMissing(draft).length })}
-                      </div>
-                    )}
+                    {draft &&
+                      (answersLocked(draft) ? (
+                        <div className="text-sm font-semibold text-emerald-800 bg-emerald-50 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
+                          <Lock className="w-4 h-4" />
+                          {draft.decision === 'Feasible' && surveyMissing(draft).length
+                            ? t('Completed — consent form and sending left')
+                            : t('Completed — not sent yet')}
+                        </div>
+                      ) : (
+                        <div className="text-sm font-semibold text-amber-800 bg-amber-50 rounded-lg px-3 py-1.5">
+                          {t('Draft — {n} things left', { n: surveyAnswersMissing(draft).length })}
+                        </div>
+                      ))}
                     <button onClick={() => open(c.consumerNumber)} className={btnPrimary + ' w-full'}>
-                      {draft ? t('Continue survey') : t('Start survey')}
-                      <ArrowRight className="w-5 h-5" />
+                      {!draft ? t('Start survey') : answersLocked(draft) ? t('Open survey') : t('Edit draft')}
+                      {!draft || answersLocked(draft) ? <ArrowRight className="w-5 h-5" /> : <Pencil className="w-5 h-5" />}
                     </button>
                   </div>
                 );
@@ -1371,6 +1409,81 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
     );
   }
 
+  // Head office / office staff changing a completed survey
+  if (officeEdit && survey) {
+    const saveChanges = () => {
+      const res = officeEditSurvey(openNum, officeEdit);
+      if (!res.success) {
+        setEditError(res.message);
+        return;
+      }
+      setOfficeEdit(null);
+      setEditError(null);
+      setListMsg(res.message);
+      window.scrollTo({ top: 0 });
+    };
+    return (
+      <div className="space-y-5">
+        {header}
+        <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-base text-blue-900 flex items-start gap-2">
+          <Pencil className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <span>
+            {t('You are changing a completed survey. The installer cannot change it; your name is saved with the changes.')}
+            {isSent && <span className="block text-sm mt-0.5">{t('This survey was sent, so its decision stays the same. To change the decision, use "Reopen survey".')}</span>}
+          </span>
+        </div>
+        <Section num={1} title={t('Survey')} done={surveyAnswersMissing(officeEdit).length === 0} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
+          <SurveyFields
+            s={officeEdit}
+            update={(change) => {
+              setEditError(null);
+              setOfficeEdit((d) => (d ? change(d) : d));
+            }}
+            stampNumber={openNum}
+            homePlace={consumer}
+            onOpenPhoto={setPreview}
+          />
+        </Section>
+        <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+          {editError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-base text-red-900" role="alert">
+              {editError}
+            </div>
+          )}
+          <div className="flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <button onClick={() => setOfficeEdit(null)} className={btnBack}>
+              {t('Cancel')}
+            </button>
+            <button onClick={saveChanges} className={btnPrimary}>
+              <Save className="w-5 h-5" />
+              {t('Save changes')}
+            </button>
+          </div>
+        </div>
+        {lightbox}
+      </div>
+    );
+  }
+
+  const editButton = isOffice && survey && (
+    <button
+      onClick={() => {
+        setOfficeEdit(survey);
+        setEditError(null);
+        window.scrollTo({ top: 0 });
+      }}
+      className={btnBack}
+    >
+      <Pencil className="w-5 h-5" />
+      {t('Edit survey')}
+    </button>
+  );
+  const editedNote = survey?.officeEditedBy && (
+    <p className="text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
+      {t('Changed by {name} on {time}', { name: survey.officeEditedBy, time: survey.officeEditedAt ?? '' })}
+    </p>
+  );
+
   // Already sent: read only
   if (isSent && survey) {
     return (
@@ -1378,11 +1491,13 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
         {header}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
           <p className="text-sm text-slate-600">
-            {isOfficeRole(currentUser.role)
-              ? t('This survey has been sent. Office staff can reopen it if it needs to be done again.')
+            {isOffice
+              ? t('This survey has been sent. You can change its answers, or reopen it if it needs to be done again.')
               : t('This survey has been sent and can no longer be changed.')}
           </p>
+          {editedNote}
           <SurveySummary survey={survey} onOpenPhoto={setPreview} />
+          {editButton}
           <ReopenSurveyControl
             survey={survey}
             onReopened={(msg) => {
@@ -1414,7 +1529,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   // Step 1: all the answers at once. After this they cannot be changed.
   const handleSaveAnswers = () => {
     if (answersMissing.length) return;
-    if (!window.confirm(t('Save these answers? After saving, the answers and photos cannot be changed.'))) return;
+    if (!window.confirm(t('Save this survey as completed? After saving, the answers and photos cannot be changed.'))) return;
     const res = saveSurveyAnswers(openNum);
     if (!res.success) {
       setSendError(res.message);
@@ -1450,7 +1565,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           ? s.decision === 'Feasible'
             ? t('The answers are saved and cannot be changed. Now fill in the consent form and send the survey.')
             : t('The answers are saved and cannot be changed. Check once and send the survey.')
-          : t('Fill in everything marked *, then save. After saving, the answers cannot be changed.')}
+          : t('Draft. Fill in what you can and tap "Save as draft" to finish later. When everything marked * is filled in, tap "Save survey as completed" — after that the answers cannot be changed.')}
       </p>
 
       <Section num={1} title={t('Survey')} done={locked || surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
@@ -1458,9 +1573,13 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           <div className="space-y-3">
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 flex items-center gap-2">
               <Lock className="w-4 h-4 flex-shrink-0" />
-              {t('Saved. These answers cannot be changed. If something is wrong, ask the office.')}
+              {isOffice
+                ? t('Completed. The installer cannot change these answers; you can.')
+                : t('Completed. These answers cannot be changed. If something is wrong, ask the office.')}
             </div>
+            {editedNote}
             <SurveySummary survey={s} onOpenPhoto={setPreview} answersOnly />
+            {editButton}
           </div>
         ) : (
           <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
@@ -1471,7 +1590,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
         <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
           {answersMissing.length > 0 ? (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-base text-amber-900">
-              <div className="font-bold mb-1">{t('Before you can save, please finish:')}</div>
+              <div className="font-bold mb-1">{t('Still needed before the survey can be completed:')}</div>
               <ul className="list-disc pl-5 space-y-0.5">
                 {answersMissing.map((m) => (
                   <li key={m}>{m}</li>
@@ -1481,7 +1600,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           ) : (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-base font-semibold text-emerald-900 flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5" />
-              {t('Everything is filled in. Check once and save. After saving, the answers cannot be changed.')}
+              {t('Everything is filled in. Check once, then save the survey as completed. After that the answers cannot be changed.')}
             </div>
           )}
           {sendError && (
@@ -1490,13 +1609,20 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
             </div>
           )}
           <div className="flex flex-col-reverse sm:flex-row justify-between gap-3">
-            <button onClick={() => open(null)} className={btnBack}>
-              <ArrowLeft className="w-5 h-5" />
-              {t('Go back (work is kept on this phone)')}
+            {/* What is filled in is already kept as it is typed; this just goes back to the list */}
+            <button
+              onClick={() => {
+                open(null);
+                setListMsg(t('Saved as draft. Tap "Edit draft" on the home to finish it.'));
+              }}
+              className={btnBack}
+            >
+              <Save className="w-5 h-5" />
+              {t('Save as draft')}
             </button>
             <button onClick={handleSaveAnswers} disabled={answersMissing.length > 0} className={btnPrimary}>
               <Lock className="w-5 h-5" />
-              {t('Save answers')}
+              {t('Save survey as completed')}
             </button>
           </div>
         </div>

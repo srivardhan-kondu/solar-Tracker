@@ -249,6 +249,9 @@ export interface SiteSurvey {
    * office staff reopening the survey clears it.
    */
   answersSavedAt?: string;
+  /** Head office or office staff changed the answers of a completed survey */
+  officeEditedBy?: string;
+  officeEditedAt?: string;
 
   // Set when office staff reopen a sent survey so the installer can redo it
   reopenedBy?: string;

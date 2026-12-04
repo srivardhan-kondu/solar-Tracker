@@ -22,6 +22,8 @@ const ANSWER_FIELDS = [
   'decision',
   'decisionNote',
   'answersSavedAt',
+  'officeEditedBy',
+  'officeEditedAt',
 ] as const;
 
 /** Keep `locked`'s answers in `next`: once saved they stay as they were */
