@@ -1026,10 +1026,9 @@ const NewSurvey: React.FC<{
 
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit('completed');
-      }}
+      // Only the "Complete survey" button completes it: not Enter in a box, and not a button of the
+      // camera or any other part shown inside this form
+      onSubmit={(e) => e.preventDefault()}
       className="bg-white rounded-2xl border-2 border-brand-200 p-4 sm:p-5 space-y-5"
     >
       <div>
@@ -1196,7 +1195,7 @@ const NewSurvey: React.FC<{
           {t('"Complete survey" needs everything marked *: it is sent at once, and the answers cannot be changed after that.')}
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
-          <button type="submit" disabled={busy} className={btnPrimary}>
+          <button type="button" onClick={() => void submit('completed')} disabled={busy} className={btnPrimary}>
             <Lock className="w-5 h-5" />
             {busy ? t('Please wait…') : t('Complete survey')}
             {!busy && <ArrowRight className="w-5 h-5" />}

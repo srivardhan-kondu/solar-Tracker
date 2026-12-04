@@ -238,7 +238,7 @@ export const CameraCapture: React.FC<{
           <div className="text-sm text-slate-300 truncate">{stampLabel}</div>
           {placeCheck && <div className="text-xs text-slate-400 truncate">📍 {placeCheck.address}</div>}
         </div>
-        <button onClick={onClose} aria-label={t('Close camera')} className="w-12 h-12 flex-shrink-0 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+        <button type="button" onClick={onClose} aria-label={t('Close camera')} className="w-12 h-12 flex-shrink-0 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
           <X className="w-6 h-6" />
         </button>
       </div>
@@ -265,7 +265,7 @@ export const CameraCapture: React.FC<{
           <div className="max-w-md mx-4 p-5 rounded-2xl bg-white text-slate-900 space-y-3 text-center" role="alert">
             <AlertTriangle className="w-10 h-10 mx-auto text-amber-600" />
             <p className="text-base font-semibold">{cameraError}</p>
-            <button onClick={retry} className="px-5 py-3 bg-brand-600 text-white rounded-xl text-base font-bold">
+            <button type="button" onClick={retry} className="px-5 py-3 bg-brand-600 text-white rounded-xl text-base font-bold">
               {t('Try again')}
             </button>
           </div>
@@ -329,7 +329,7 @@ export const CameraCapture: React.FC<{
           </span>
         )}
         {(geoBlocked || (freshFix && finderFailed)) && (
-          <button onClick={retry} className="ml-auto px-3 py-1.5 bg-white text-red-800 rounded-lg font-bold">
+          <button type="button" onClick={retry} className="ml-auto px-3 py-1.5 bg-white text-red-800 rounded-lg font-bold">
             {t('Try again')}
           </button>
         )}
@@ -339,17 +339,17 @@ export const CameraCapture: React.FC<{
       <div className="px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black/90 flex items-center justify-center gap-3">
         {shot ? (
           <>
-            <button onClick={() => setShot(null)} className="flex-1 max-w-[200px] py-3.5 rounded-xl border-2 border-white/60 text-base font-bold flex items-center justify-center gap-2">
+            <button type="button" onClick={() => setShot(null)} className="flex-1 max-w-[200px] py-3.5 rounded-xl border-2 border-white/60 text-base font-bold flex items-center justify-center gap-2">
               <RotateCcw className="w-5 h-5" />
               {t('Take again')}
             </button>
-            <button onClick={() => onCapture(shot)} className="flex-1 max-w-[200px] py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-base font-bold flex items-center justify-center gap-2">
+            <button type="button" onClick={() => onCapture(shot)} className="flex-1 max-w-[200px] py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-base font-bold flex items-center justify-center gap-2">
               <Check className="w-5 h-5" />
               {t('Use this photo')}
             </button>
           </>
         ) : (
-          <button
+          <button type="button"
             onClick={takePhoto}
             disabled={!canShoot}
             aria-label={t('Take photo')}
