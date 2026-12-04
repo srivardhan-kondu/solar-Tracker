@@ -891,6 +891,7 @@ const NewSurvey: React.FC<{ onStarted: (consumerNumber: string, message: string)
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    setError(null);
     if (!window.confirm(t('Save this survey? After saving, the answers and photos cannot be changed.'))) return;
     setBusy(true);
     setError(null);

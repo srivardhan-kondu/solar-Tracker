@@ -320,7 +320,15 @@ export const useServerSync = ({
     return ok;
   }, [loadFromServer]);
 
-  return { syncState, reloadAfterReset };
+  /**
+   * Call when the app is about to change its data after waiting for something (e.g. a server reply):
+   * a reload already on its way is then dropped instead of overwriting that change.
+   */
+  const holdReloads = useCallback(() => {
+    version.current++;
+  }, []);
+
+  return { syncState, reloadAfterReset, holdReloads };
 };
 
 export type UploadResult = { url: string } | { refused: string } | null;

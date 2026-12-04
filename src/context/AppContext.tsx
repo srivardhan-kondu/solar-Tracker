@@ -1393,6 +1393,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (body.problem || !body.consumer) return { ok: false, message: t(body.problem || 'Could not start the survey. Please try again.'), field: body.field };
     const home = body.consumer;
+    // A reload from the server that started before this must not wipe out the new home and its survey
+    holdReloads();
     // Show it at once; the server already has it
     setConsumers((prev) => [home, ...prev.filter((c) => c.id !== home.id && c.consumerNumber !== home.consumerNumber)]);
     // A survey already sent cannot be changed
@@ -1420,7 +1422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ---------- Database sync ----------
-  const { syncState, reloadAfterReset } = useServerSync({
+  const { syncState, reloadAfterReset, holdReloads } = useServerSync({
     collections: {
       users,
       consumers,
