@@ -332,7 +332,19 @@ export const ConsentSection: React.FC<{
   // A form already signed keeps the address the consumer signed.
   const fromPartOne = homeAddress(consumer);
   const signed = !!consent?.signature;
-  const c: SurveyConsent = { ...consent, address: signed ? consent?.address || fromPartOne : fromPartOne };
+  const saved: SurveyConsent = { ...consent, address: signed ? consent?.address || fromPartOne : fromPartOne };
+
+  // The roof area is kept here while it is typed and saved when the box is left: saving the whole survey
+  // (photos included) on every key made typing slow
+  const [roofText, setRoofText] = useState(saved.roofAreaSqFt ? String(saved.roofAreaSqFt) : '');
+  useEffect(() => {
+    setRoofText(saved.roofAreaSqFt ? String(saved.roofAreaSqFt) : '');
+  }, [saved.roofAreaSqFt]);
+  const roofTyped = roofText ? Number(roofText) || undefined : undefined;
+  const c: SurveyConsent = { ...saved, roofAreaSqFt: roofTyped };
+  const commitRoof = () => {
+    if (roofTyped !== saved.roofAreaSqFt) set({ roofAreaSqFt: roofTyped });
+  };
   // The Aadhaar number is typed in Part 1 of the survey, but it is printed on this form
   const detailsMissing = [
     ...consentMissing({ ...c, signature: 'x' }, t),
@@ -382,20 +394,18 @@ export const ConsentSection: React.FC<{
         </div>
       )}
 
+      {/* The address is printed on the form from the survey's first part; it is not shown or typed again here */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="block space-y-1.5 sm:col-span-2">
-          <span className="text-base font-bold text-slate-800">{t('Address')}</span>
-          <div className="px-4 py-3 bg-slate-100 border-2 border-slate-200 rounded-xl text-base text-slate-800">{c.address || '—'}</div>
-          <span className="block text-sm text-slate-500">{t('Taken from Part 1 (house number, street, colony, village). No need to type it again.')}</span>
-        </div>
         <label className="block space-y-1.5">
           <span className="text-base font-bold text-slate-800">{t('Roof area given for the panels (square feet)')}</span>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={1}
-            value={c.roofAreaSqFt ?? ''}
-            onChange={(e) => set({ roofAreaSqFt: e.target.value ? Math.max(0, Number(e.target.value)) : undefined })}
+            autoComplete="off"
+            maxLength={6}
+            value={roofText}
+            onChange={(e) => setRoofText(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
+            onBlur={commitRoof}
             placeholder={t('e.g. 200')}
             className={input}
           />
@@ -438,7 +448,15 @@ export const ConsentSection: React.FC<{
       ) : (
         <div className="space-y-2">
           {detailsMissing.length > 0 && <p className="text-sm text-slate-600">{t('Fill in the details above, then the consumer can sign.')}</p>}
-          <button type="button" onClick={() => setScreen('sign')} disabled={detailsMissing.length > 0} className={btnPrimary + ' w-full sm:w-auto'}>
+          <button
+            type="button"
+            onClick={() => {
+              commitRoof();
+              setScreen('sign');
+            }}
+            disabled={detailsMissing.length > 0}
+            className={btnPrimary + ' w-full sm:w-auto'}
+          >
             <FileSignature className="w-5 h-5" />
             {t('Show form to consumer and sign')}
           </button>

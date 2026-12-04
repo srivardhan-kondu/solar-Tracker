@@ -39,6 +39,7 @@ import {
 } from '@/lib/survey';
 import { cleanPersonName, isValidPersonName } from '@/lib/personName';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
+import { LocationCheck } from '@/components/camera/LocationCheck';
 import { CameraCapture } from '@/components/camera/CameraCapture';
 import { PhotoVerification } from '@/components/camera/PhotoVerification';
 import { formatGeo, hasGeo, mapsLink } from '@/lib/geoPhoto';
@@ -931,7 +932,7 @@ const NewSurvey: React.FC<{
     if (!name.trim()) list.push(t('Name on the Aadhaar card'));
     else if (!isValidPersonName(name)) list.push(t('The name on the Aadhaar card can have only letters. Remove any numbers or signs.'));
     // In the order of the form: the mobile number comes after the bill. A draft needs only the home's details.
-    const answers = mode === 'completed' ? surveyAnswersMissing(parts, t) : [];
+    const answers = mode === 'completed' ? [...surveyAnswersMissing(parts, t), ...(parts.decision === 'Feasible' ? consentMissing(parts.consent, t) : [])] : [];
     const afterBill = answers.filter((m) => [t('Aadhaar number (12 digits)'), t('Aadhaar card photo (front)'), t('Aadhaar card photo (back)'), t('Electricity bill photo')].includes(m));
     list.push(...afterBill);
     if (!mobile.trim()) list.push(t('Mobile number'));
@@ -950,7 +951,15 @@ const NewSurvey: React.FC<{
       return;
     }
     setError(null);
-    if (mode === 'completed' && !window.confirm(t('Save this survey as completed? After saving, the answers and photos cannot be changed.'))) return;
+    if (
+      mode === 'completed' &&
+      !window.confirm(
+        parts.decision === 'Feasible'
+          ? t('Complete this survey as FEASIBLE? It is sent, and the home moves on to installation. The answers cannot be changed after this.')
+          : t('Complete this survey as NOT FEASIBLE? It is sent, this home will not be installed and the office will be told. The answers cannot be changed after this.')
+      )
+    )
+      return;
     setBusy(true);
     setError(null);
     const res = await startOwnSurvey(
@@ -965,7 +974,9 @@ const NewSurvey: React.FC<{
         ula: '',
       },
       // A completed survey's answers are fixed from now on; a draft can still be edited
-      mode === 'completed' ? { ...parts, answersSavedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) } : parts
+      mode === 'completed' ? { ...parts, answersSavedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) } : parts,
+      // Complete: sent at once, no second step
+      mode === 'completed'
     );
     setBusy(false);
     if (!res.ok) {
@@ -982,7 +993,7 @@ const NewSurvey: React.FC<{
         ? t('This home was already on your list. What you filled in is saved.')
         : mode === 'draft'
         ? t('Saved as draft. Tap "Edit draft" on the home to finish it.')
-        : t('Saved. Check the survey below, then send it.'),
+        : res.sent?.message ?? t('Saved. Check the survey below, then send it.'),
       mode === 'completed'
     );
   };
@@ -1149,19 +1160,45 @@ const NewSurvey: React.FC<{
         <SubPart num={9} required title={t('Your decision')} done={q.done.decision} hint={t('Can solar panels be installed at this home?')}>
           {q.decision}
         </SubPart>
+
+        {/* Feasible: the consumer signs the consent form here too, so the survey is complete in one go */}
+        {parts.decision === 'Feasible' && (
+          <SubPart
+            num={10}
+            required
+            title={t('Consumer consent form')}
+            done={consentMissing(parts.consent).length === 0}
+            hint={t('Fill in the roof area and caste, then the consumer reads the form and signs on this phone.')}
+          >
+            <ConsentSection
+              consumer={
+                {
+                  consumerNumber: stampNumber,
+                  name,
+                  mobile,
+                  capacityKw: DEFAULT_CAPACITY_KW,
+                  ...address,
+                  ...(placeDone ? placeText(place) : {}),
+                } as Consumer
+              }
+              consumerNumber={stampNumber}
+              consent={parts.consent}
+              collectedBy={currentUser.name}
+              onChange={(consent) => setParts((p) => ({ ...p, consent }))}
+            />
+          </SubPart>
+        )}
       </div>
 
       <div className="pt-5 border-t-2 border-slate-200 space-y-2">
         <p className="text-sm text-slate-600">
           {t('Not finished? "Save as draft" keeps it, and you can edit it later.')}{' '}
-          {parts.decision === 'Feasible'
-            ? t('"Save survey as completed" needs everything marked *. After that the answers cannot be changed; the consumer signs the consent form and you send the survey.')
-            : t('"Save survey as completed" needs everything marked *. After that the answers cannot be changed, and you send the survey.')}
+          {t('"Complete survey" needs everything marked *: it is sent at once, and the answers cannot be changed after that.')}
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
           <button type="submit" disabled={busy} className={btnPrimary}>
             <Lock className="w-5 h-5" />
-            {busy ? t('Please wait…') : t('Save survey as completed')}
+            {busy ? t('Please wait…') : t('Complete survey')}
             {!busy && <ArrowRight className="w-5 h-5" />}
           </button>
           <button type="button" disabled={busy} onClick={() => void submit('draft')} className={btnBack}>
@@ -1208,7 +1245,7 @@ const HomeAddressEditor: React.FC<{ consumer: Consumer }> = ({ consumer }) => {
 
 export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoToInstallation }) => {
   const { t } = useLang();
-  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, saveSurveyAnswers, officeEditSurvey, storageFull, installerNewSurvey } = useApp();
+  const { consumers, currentUser, surveys, installations, updateSurveyDraft, submitSurvey, officeEditSurvey, storageFull, installerNewSurvey } = useApp();
   const isOffice = isOfficeRole(currentUser.role);
   // "New survey" can be switched off on the server (INSTALLER_NEW_SURVEY=false)
   const canStartOwn = currentUser.role === 'Installer' && installerNewSurvey;
@@ -1319,6 +1356,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
         </div>
 
         {storageWarning}
+        {currentUser.role === 'Installer' && <LocationCheck />}
 
         {canStartOwn && (
           <NewSurvey
@@ -1606,28 +1644,14 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
   const locked = answersLocked(s);
   // The house number is part of Part 1 too (it is kept on the home, not the survey)
   const noHouseNumber = !!consumer && !consumer.houseNumber?.trim();
-  const answersMissing = [...(noHouseNumber ? [t('House number')] : []), ...surveyAnswersMissing(s, t)];
   const sendMissing = [...(noHouseNumber ? [t('House number')] : []), ...missing];
-
-  // Step 1: all the answers at once. After this they cannot be changed.
-  const handleSaveAnswers = () => {
-    if (answersMissing.length) return;
-    if (!window.confirm(t('Save this survey as completed? After saving, the answers and photos cannot be changed.'))) return;
-    const res = saveSurveyAnswers(openNum);
-    if (!res.success) {
-      setSendError(res.message);
-      return;
-    }
-    setSendError(null);
-    window.scrollTo({ top: 0 });
-  };
 
   const handleSend = () => {
     if (sendMissing.length) return;
     const confirmText =
       s.decision === 'Feasible'
-        ? t('Send this survey as FEASIBLE? The home will move on to installation. You cannot change it after sending.')
-        : t('Send this survey as NOT FEASIBLE? This home will not be installed and the office will be told. You cannot change it after sending.');
+        ? t('Complete this survey as FEASIBLE? It is sent, and the home moves on to installation. The answers cannot be changed after this.')
+        : t('Complete this survey as NOT FEASIBLE? It is sent, this home will not be installed and the office will be told. The answers cannot be changed after this.');
     if (!window.confirm(confirmText)) return;
     const res = submitSurvey(openNum);
     if (!res.success) {
@@ -1643,15 +1667,21 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
       {header}
       <ReopenedNotice survey={survey} />
       {storageWarning}
+      {currentUser.role === 'Installer' && !locked && <LocationCheck />}
       <p className="text-base text-slate-600 px-1">
         {locked
           ? s.decision === 'Feasible'
             ? t('The answers are saved and cannot be changed. Now fill in the consent form and send the survey.')
             : t('The answers are saved and cannot be changed. Check once and send the survey.')
-          : t('Draft. Fill in what you can and tap "Save as draft" to finish later. When everything marked * is filled in, tap "Save survey as completed" — after that the answers cannot be changed.')}
+          : t('Fill in what you can and tap "Save as draft" to finish later. When everything marked * is filled in, tap "Complete survey": it is sent, and the answers cannot be changed after that.')}
       </p>
 
-      <Section num={1} title={t('Survey')} done={locked || surveyFirstPartDone(s)} hint={t('Aadhaar, electricity bill, roof, shade and your decision.')}>
+      <Section
+        num={1}
+        title={t('Survey')}
+        done={locked ? surveyFirstPartDone(s) : sendMissing.length === 0}
+        hint={t('Aadhaar, electricity bill, roof, shade, your decision and, if feasible, the consent form.')}
+      >
         {locked ? (
           <div className="space-y-3">
             {/* Older homes may have no house number yet: it can still be added once */}
@@ -1670,17 +1700,34 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           <div className="space-y-4">
             {consumer && <HomeAddressEditor key={consumer.consumerNumber} consumer={consumer} />}
             <SurveyFields s={s} update={update} stampNumber={openNum} homePlace={consumer} onOpenPhoto={setPreview} />
+            {/* Feasible: the consumer signs the consent form in the same step, then the survey is complete */}
+            {s.decision === 'Feasible' && (
+              <SubPart
+                required
+                title={t('Consumer consent form')}
+                done={consentMissing(s.consent).length === 0}
+                hint={t('Fill in the roof area and caste, then the consumer reads the form and signs on this phone.')}
+              >
+                <ConsentSection
+                  consumer={consumer}
+                  consumerNumber={openNum}
+                  consent={s.consent}
+                  collectedBy={currentUser.name}
+                  onChange={(consent) => update((d) => ({ ...d, consent }))}
+                />
+              </SubPart>
+            )}
           </div>
         )}
       </Section>
 
       {!locked && (
         <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
-          {answersMissing.length > 0 ? (
+          {sendMissing.length > 0 ? (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-base text-amber-900">
               <div className="font-bold mb-1">{t('Still needed before the survey can be completed:')}</div>
               <ul className="list-disc pl-5 space-y-0.5">
-                {answersMissing.map((m) => (
+                {sendMissing.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
               </ul>
@@ -1688,7 +1735,7 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
           ) : (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-base font-semibold text-emerald-900 flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5" />
-              {t('Everything is filled in. Check once, then save the survey as completed. After that the answers cannot be changed.')}
+              {t('Everything is filled in. Check once, then complete the survey. After that the answers cannot be changed.')}
             </div>
           )}
           {sendError && (
@@ -1708,9 +1755,13 @@ export const SurveyView: React.FC<{ onGoToInstallation: () => void }> = ({ onGoT
               <Save className="w-5 h-5" />
               {t('Save as draft')}
             </button>
-            <button onClick={handleSaveAnswers} disabled={answersMissing.length > 0} className={btnPrimary}>
-              <Lock className="w-5 h-5" />
-              {t('Save survey as completed')}
+            <button
+              onClick={handleSend}
+              disabled={sendMissing.length > 0}
+              className={btnPrimary.replace('bg-brand-600 hover:bg-brand-700', 'bg-emerald-600 hover:bg-emerald-700')}
+            >
+              <CheckCircle2 className="w-5 h-5" />
+              {t('Complete survey')}
             </button>
           </div>
         </div>

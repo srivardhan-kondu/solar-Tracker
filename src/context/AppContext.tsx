@@ -135,7 +135,8 @@ interface AppContextType {
    * Installer: "New survey" on any home, with its details. The office does not need to assign it. Needs internet.
    */
   /** `parts`: what was already filled in on the New survey screen (photos, roof, shade, decision) */
-  startOwnSurvey: (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey) => Promise<StartOwnSurveyResult>;
+  /** sendNow: the survey is complete (consent signed if feasible): send it straight away */
+  startOwnSurvey: (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey, sendNow?: boolean) => Promise<StartOwnSurveyResult>;
 }
 
 export interface NewHomeDetails {
@@ -156,7 +157,7 @@ export interface NewHomeDetails {
 }
 
 export type StartOwnSurveyResult =
-  | { ok: true; consumer: Consumer; added: boolean; alreadyYours: boolean; alreadySent: boolean }
+  | { ok: true; consumer: Consumer; added: boolean; alreadyYours: boolean; alreadySent: boolean; sent?: { success: boolean; message: string } }
   | { ok: false; message: string; field?: keyof NewHomeDetails | 'consumerNumber' };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -1247,15 +1248,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: t('Answers saved.') };
   };
 
-  const submitSurvey = (consumerNumber: string): { success: boolean; message: string } => {
-    const survey = surveys.find((s) => s.consumerNumber === consumerNumber);
+  /** `just`: the survey (and home) as they are being saved this moment, before the screen's lists have them */
+  const submitSurvey = (
+    consumerNumber: string,
+    just?: { survey: SiteSurvey; consumer: Consumer }
+  ): { success: boolean; message: string } => {
+    const survey = just?.survey ?? surveys.find((s) => s.consumerNumber === consumerNumber);
     if (!survey) return { success: false, message: t('Survey not started') };
     if (survey.status === 'Submitted') return { success: false, message: t('This survey was already sent.') };
     const missing = surveyMissing(survey, t);
     if (missing.length) return { success: false, message: t('Please finish: {list}', { list: missing.join(', ') }) };
 
     const timestamp = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-    const consumer = consumers.find((c) => c.consumerNumber === consumerNumber);
+    const consumer = just?.consumer ?? consumers.find((c) => c.consumerNumber === consumerNumber);
     setSurveys((prev) =>
       prev.map((s) =>
         s.consumerNumber === consumerNumber ? { ...s, status: 'Submitted', submittedAt: timestamp, answersSavedAt: s.answersSavedAt ?? timestamp } : s
@@ -1436,7 +1441,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: t('Survey reopened. It is back on the installer\'s Site Survey list.') };
   };
 
-  const startOwnSurvey = async (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey): Promise<StartOwnSurveyResult> => {
+  const startOwnSurvey = async (consumerNumber: string, details: NewHomeDetails, parts?: SiteSurvey, sendNow?: boolean): Promise<StartOwnSurveyResult> => {
     const noInternet = {
       ok: false as const,
       message: t('No internet. You need internet to start a new survey. Once it has started you can carry on without internet.'),
@@ -1462,26 +1467,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setConsumers((prev) => [home, ...prev.filter((c) => c.id !== home.id && c.consumerNumber !== home.consumerNumber)]);
     // A survey already sent cannot be changed
     const alreadySent = surveys.some((x) => x.consumerNumber === home.consumerNumber && x.status === 'Submitted');
+    let sent: { success: boolean; message: string } | undefined;
     if (parts && !alreadySent) {
       // The server has just given this home to us, so save the survey parts straight away
+      const existing = surveys.find((x) => x.consumerNumber === home.consumerNumber);
+      const base: SiteSurvey = existing ?? {
+        id: `svy_${Date.now()}`,
+        consumerNumber: home.consumerNumber,
+        surveyorId: currentUser.id,
+        surveyorName: currentUser.name,
+        status: 'Draft',
+        startedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        roofPhotos: [],
+        shadeSources: [],
+        surroundingsPhotos: [],
+      };
+      const merged = mergeSurveyParts(base, parts);
       setSurveys((prev) => {
-        const existing = prev.find((x) => x.consumerNumber === home.consumerNumber);
-        if (existing?.status === 'Submitted') return prev;
-        const base: SiteSurvey = existing ?? {
-          id: `svy_${Date.now()}`,
-          consumerNumber: home.consumerNumber,
-          surveyorId: currentUser.id,
-          surveyorName: currentUser.name,
-          status: 'Draft',
-          startedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
-          roofPhotos: [],
-          shadeSources: [],
-          surroundingsPhotos: [],
-        };
-        return [mergeSurveyParts(base, parts), ...prev.filter((x) => x.consumerNumber !== home.consumerNumber)];
+        if (prev.some((x) => x.consumerNumber === home.consumerNumber && x.status === 'Submitted')) return prev;
+        return [merged, ...prev.filter((x) => x.consumerNumber !== home.consumerNumber)];
       });
+      // Complete: send it now (the same checks as sending from the home's survey)
+      if (sendNow) sent = submitSurvey(home.consumerNumber, { survey: merged, consumer: home });
     }
-    return { ok: true, consumer: home, added: !!body.added, alreadyYours: !!body.alreadyYours, alreadySent };
+    return { ok: true, consumer: home, added: !!body.added, alreadyYours: !!body.alreadyYours, alreadySent, sent };
   };
 
   // ---------- Database sync ----------

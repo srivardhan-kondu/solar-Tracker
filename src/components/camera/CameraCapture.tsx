@@ -139,6 +139,7 @@ export const CameraCapture: React.FC<{
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         setGeoError(null);
+        setGeoBlocked(false);
         setFix({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy, at: Date.now() });
       },
       (err) => {
@@ -150,7 +151,11 @@ export const CameraCapture: React.FC<{
               : t('Location permission is off. Every photo must have a location, so allow location for this app in your browser settings, then tap Try again.')
           );
         } else {
-          setGeoError(t('Still finding your location. Turn on location (GPS) on the phone and stand in the open if you can.'));
+          // With Location off, Android gives no answer at all and this times out
+          setGeoBlocked(true);
+          setGeoError(
+            t('No location. Is Location turned on? Swipe down from the top of the screen and tap Location to turn it on, then tap Try again. If it is on, stand in the open.')
+          );
         }
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }

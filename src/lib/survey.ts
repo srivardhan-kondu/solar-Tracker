@@ -99,8 +99,13 @@ export const mergeSurveyParts = (base: SiteSurvey, parts: SiteSurvey): SiteSurve
     decision: parts.decision ?? base.decision,
     decisionNote: parts.decisionNote?.trim() ? parts.decisionNote : base.decisionNote,
     answersSavedAt: parts.answersSavedAt ?? base.answersSavedAt,
-    // A changed Aadhaar number means the consumer must sign the consent form again
-    consent: newLast4 ? { ...base.consent, aadhaarLast4: last4, signature: undefined, signedAt: undefined } : base.consent,
+    // The consent form filled in on the "New survey" screen (it carries its own Aadhaar digits);
+    // otherwise a changed Aadhaar number means the consumer must sign the consent form again
+    consent: parts.consent
+      ? { ...base.consent, ...parts.consent }
+      : newLast4
+      ? { ...base.consent, aadhaarLast4: last4, signature: undefined, signedAt: undefined }
+      : base.consent,
   };
 };
 
