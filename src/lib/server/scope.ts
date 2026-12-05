@@ -1,5 +1,5 @@
 import 'server-only';
-import { ensureDb, readAll, applyChanges, sql, takeHome } from './db';
+import { ensureDb, readAll, applyChanges, deletedIds, sql, takeHome } from './db';
 import { normalizeMobile } from '@/lib/mobile';
 import { AllData, DbRecord, TableChanges, TableName } from '@/lib/tables';
 import { Consumer, Installation, SiteSurvey, User, Village } from '@/types';
@@ -233,6 +233,16 @@ export const applyChangesAs = async (user: User, changes: TableChanges[]): Promi
       });
       c.deletes.forEach((id) => refused.push({ table: 'users', id, reason: 'Only head office can remove people' }));
       if (ok.length) allowed.push({ table: 'users', upserts: ok, deletes: [] });
+    }
+  }
+
+  // Never bring back a deleted record: a phone that kept an old copy may send it again.
+  // Left out quietly: the phone then loads the current data and the old copy goes away.
+  for (const c of allowed) {
+    const gone = await deletedIds(c.table, c.upserts.map((r) => r.id));
+    if (gone.size) {
+      console.warn(`Ignored ${gone.size} deleted ${c.table} record(s) sent again by ${user.username}`);
+      c.upserts = c.upserts.filter((r) => !gone.has(r.id));
     }
   }
 

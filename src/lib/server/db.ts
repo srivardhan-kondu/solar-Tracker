@@ -148,6 +148,8 @@ const schemaStatements = (): string[] => {
   out.push('create unique index if not exists users_username_unique on users (lower(username))');
   // Wrong-PIN counts, so a PIN cannot be guessed by trying every number
   out.push('create table if not exists login_attempts (username text primary key, failures int not null default 0, locked_until timestamptz, updated_at timestamptz not null default now())');
+  // Records deleted from the app. A phone holding an old copy can never bring them back.
+  out.push('create table if not exists deleted_records (table_name text not null, id text not null, deleted_at timestamptz not null default now(), primary key (table_name, id))');
   return out;
 };
 
@@ -267,10 +269,28 @@ export const applyChanges = async (changes: TableChanges[]) => {
   await ensureDb();
   const queries = [];
   for (const c of changes) {
-    if (c.deletes.length) queries.push(sql.query(`delete from ${c.table} where id = any($1::text[])`, [c.deletes]));
+    if (c.deletes.length) {
+      queries.push(sql.query(`delete from ${c.table} where id = any($1::text[])`, [c.deletes]));
+      queries.push(
+        sql.query(
+          `insert into deleted_records (table_name, id) select $1, unnest($2::text[]) on conflict (table_name, id) do nothing`,
+          [c.table, c.deletes]
+        )
+      );
+    }
     if (c.upserts.length) queries.push(upsertQuery(c.table, c.upserts));
   }
   if (queries.length) await sql.transaction(queries);
+};
+
+/** Which of these records were deleted earlier (so an old copy sent by a phone must not bring them back) */
+export const deletedIds = async (table: TableName, ids: string[]): Promise<Set<string>> => {
+  if (!ids.length) return new Set();
+  await ensureDb();
+  const rows = (await sql.query(`select id from deleted_records where table_name = $1 and id = any($2::text[])`, [table, ids])) as {
+    id: string;
+  }[];
+  return new Set(rows.map((r) => r.id));
 };
 
 /**
@@ -305,7 +325,10 @@ export const takeHome = async (
       `where exists (select 1 from consumers where id = $2 and assigned_installer_id = $3)`,
     [JSON.stringify(audit), 'claim' in how ? how.claim.id : how.add.id, 'claim' in how ? how.claim.installerId : how.add.assignedInstallerId]
   );
-  const [rows] = (await sql.transaction([write, log])) as [{ data: DbRecord }[], unknown];
+  // A home added again on purpose (same number as one deleted before) is allowed back
+  const forget =
+    'add' in how ? [sql.query(`delete from deleted_records where table_name = 'consumers' and id = $1`, [how.add.id])] : [];
+  const [rows] = (await sql.transaction([write, log, ...forget])) as [{ data: DbRecord }[], unknown];
   return rows[0]?.data ?? null;
 };
 
@@ -322,7 +345,7 @@ export const createUserWithPin = async (user: DbRecord, pinHash: string) => {
 export const resetToSeed = async () => {
   if (!IS_DEMO) throw new Error('Reset is only possible on the demo');
   await ensureDb();
-  await sql.transaction([sql.query(`truncate ${TABLE_NAMES.join(', ')}`), ...seedQueries()]);
+  await sql.transaction([sql.query(`truncate ${TABLE_NAMES.join(', ')}, deleted_records`), ...seedQueries()]);
 };
 
 /** Check what the app sent before it touches the database */

@@ -17,8 +17,7 @@ import { WriteAccess } from './writeAccess';
 export type SyncState = 'loading' | 'saved' | 'saving' | 'not_saved';
 
 const PENDING_KEY = 'SOLAR_TRACKER_PENDING_V1';
-const IMPORTED_KEY = 'SOLAR_TRACKER_IMPORTED_V1';
-// Where the app kept everything before the database existed
+// The copy of the lists kept on this phone (see AppContext)
 const OLD_DATA_KEY = 'SOLAR_TRACKER_DATA_V1';
 const OLD_SURVEY_KEY = 'SOLAR_TRACKER_SURVEYS_V1';
 
@@ -85,21 +84,16 @@ const merge = (older: Pending, newer: Pending): Pending => {
 const toChanges = (p: Pending): TableChanges[] =>
   TABLE_NAMES.filter((t) => p[t]).map((t) => ({ table: t, upserts: p[t]!.upserts, deletes: p[t]!.deletes }));
 
-/** What this browser had saved before the database existed, as one batch to send once */
-const oldDeviceData = (): Pending | null => {
-  if (readJson(IMPORTED_KEY)) return null;
-  const old = readJson<Record<string, DbRecord[]>>(OLD_DATA_KEY) ?? {};
+/**
+ * The copy of the lists this phone keeps (written by AppContext), i.e. what the screens will show
+ * before the server answers. Used as the starting point when the server cannot be reached at start,
+ * so that copy is never mistaken for new changes and sent back.
+ */
+const deviceCopy = (): Partial<AllData> => {
+  const out = (readJson<Record<string, DbRecord[]>>(OLD_DATA_KEY) ?? {}) as Partial<AllData>;
   const surveys = readJson<DbRecord[]>(OLD_SURVEY_KEY);
-  if (surveys) old.surveys = surveys;
-  const p: Pending = {};
-  for (const t of TABLE_NAMES) {
-    const rows = old[TABLES[t].collection];
-    if (Array.isArray(rows) && rows.length) {
-      const valid = rows.filter((r) => r && typeof r.id === 'string' && r.id);
-      p[t] = { upserts: chronological(t, valid), deletes: [] };
-    }
-  }
-  return p;
+  if (surveys) (out as Record<string, DbRecord[]>).surveys = surveys;
+  return out;
 };
 
 /** Leave out the changes this person may not make: the server would only refuse them */
@@ -115,6 +109,10 @@ const allowedOnly = (p: Pending, access: WriteAccess): Pending => {
 };
 
 type Snapshot = Record<TableName, Map<string, string>>;
+
+/** Only the lists that have something in them */
+const nonEmpty = (data: AllData): Partial<AllData> =>
+  Object.fromEntries(Object.entries(data).filter(([, rows]) => Array.isArray(rows) && rows.length > 0)) as Partial<AllData>;
 
 const snapshotOf = (data: Partial<AllData>): Snapshot => {
   const s = {} as Snapshot;
@@ -143,8 +141,6 @@ export const useServerSync = ({
   onRefused: (refused: Refusal[]) => void;
 }) => {
   const [syncState, setSyncState] = useState<SyncState>('loading');
-  // Read the old device data during the first render, before anything overwrites it
-  const [importBatch] = useState(() => (typeof window === 'undefined' ? null : oldDeviceData()));
 
   const ready = useRef(false);
   const snapshot = useRef<Snapshot | null>(null);
@@ -255,20 +251,13 @@ export const useServerSync = ({
   useEffect(() => {
     (async () => {
       pending.current = readJson<Pending>(PENDING_KEY) ?? {};
-      if (importBatch) {
-        pending.current = merge(importBatch, pending.current);
-        savePending();
-        try {
-          localStorage.setItem(IMPORTED_KEY, new Date().toISOString());
-        } catch {
-          /* ignore */
-        }
-      }
       const sent = await flush();
       const loaded = sent && (await loadFromServer());
       if (!loaded) {
-        // No server: carry on with what this device has, and keep trying
-        snapshot.current = snapshotOf(latest.current);
+        // No server: carry on with what this device has, and keep trying.
+        // Start from the copy kept on this phone (not what is on screen this instant, which may not have
+        // loaded it yet): otherwise every record would look new and be sent back, bringing deleted ones back.
+        snapshot.current = snapshotOf({ ...deviceCopy(), ...nonEmpty(latest.current) });
         setSyncState('not_saved');
       } else setSyncState('saved');
       ready.current = true;
