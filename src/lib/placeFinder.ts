@@ -10,6 +10,8 @@
  * mandal and district.
  */
 
+import { isAllowedPlace, SERVICE_AREAS } from './serviceArea';
+
 type Bbox = [number, number, number, number]; // min lat, min lng, max lat, max lng
 /** One mandal: name, district index, bounding box, polygons (each a list of rings, each ring flat [lat, lng, lat, lng, ...]) */
 type MandalRow = [string, number, Bbox | null, number[][][] | null];
@@ -190,7 +192,13 @@ const stateFinder = (data: MapData) => {
     return { state: data.state, district: data.d[di], mandal, ...(near && near.dist <= NEAR_VILLAGE_KM ? { village: near.row[2] } : {}) };
   };
 
-  return { state: data.state, findDistrict, findMandal, outlineAt, locate };
+  /** Outlines of the mandals of a district (or only one of its mandals) */
+  const outlinesOf = (district: string, mandal?: string) => {
+    const di = data.d.indexOf(district);
+    return data.m.filter((m) => m[1] === di && (!mandal || norm(m[0]) === norm(mandal))).flatMap((m) => (m[3] ? [m[3]] : []));
+  };
+
+  return { state: data.state, findDistrict, findMandal, outlineAt, locate, outlinesOf };
 };
 
 const makeFinder = (maps: MapData[]) => {
@@ -252,7 +260,26 @@ const makeFinder = (maps: MapData[]) => {
     return { ok: true, address };
   };
 
-  return { locate, verify, describe };
+  /**
+   * Is this point inside the areas where the app works (serviceArea.ts)? A point within BORDER_KM
+   * of an allowed mandal still counts, like the photo check (the outlines are approximate).
+   */
+  const inServiceArea = (fix: { latitude: number; longitude: number }) => {
+    const { latitude: lat, longitude: lng } = fix;
+    const here = locate(lat, lng);
+    if (here && isAllowedPlace(here)) return true;
+    for (const a of SERVICE_AREAS) {
+      const st = states.find((x) => x.state === a.state);
+      const district = st?.findDistrict(a.district) ?? (st && a.district);
+      if (!st || !district) continue;
+      for (const polys of st.outlinesOf(district, a.mandal)) {
+        if (inPolygons(lat, lng, polys) || kmToEdge(lat, lng, polys) <= BORDER_KM) return true;
+      }
+    }
+    return false;
+  };
+
+  return { locate, verify, describe, inServiceArea };
 };
 
 export type PlaceFinder = ReturnType<typeof makeFinder>;

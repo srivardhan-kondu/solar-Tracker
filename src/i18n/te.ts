@@ -1103,4 +1103,9 @@ export const TE: Record<string, string> = {
   'Customer not found.': 'కస్టమర్ కనబడలేదు.',
   'Customer deleted.': 'కస్టమర్ తొలగించబడ్డారు.',
   'Customer deleted': 'కస్టమర్ తొలగించబడ్డారు',
+  'This app works only in Ananthapuramu district and Gajuwaka mandal (Duvvada) of Andhra Pradesh, and Nizamabad and Hyderabad districts of Telangana.': 'ఈ యాప్ ఆంధ్రప్రదేశ్‌లోని అనంతపురం జిల్లా, గాజువాక మండలం (దువ్వాడ), మరియు తెలంగాణలోని నిజామాబాద్, హైదరాబాద్ జిల్లాల్లో మాత్రమే పనిచేస్తుంది.',
+  'This point is outside the work area. The numbers may be swapped or mistyped.': 'ఈ ప్రదేశం పని ప్రాంతానికి బయట ఉంది. సంఖ్యలు తారుమారు అయి ఉండవచ్చు లేదా తప్పుగా టైప్ చేసి ఉండవచ్చు.',
+  'Could not load the map to check this point. Check the internet and try again.': 'ఈ ప్రదేశాన్ని తనిఖీ చేయడానికి మ్యాప్ లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.',
+  'Outside the work area: {place}': 'పని ప్రాంతానికి బయట: {place}',
+  'no district given': 'జిల్లా ఇవ్వలేదు',
 };

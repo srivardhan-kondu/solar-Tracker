@@ -1,5 +1,7 @@
 import 'server-only';
 import { ensureDb, readAll, applyChanges, deletedIds, sql, takeHome } from './db';
+import { isAllowedPlace, OUTSIDE_AREA } from '@/lib/serviceArea';
+import { loadPlaceFinder } from '@/lib/placeFinder';
 import { normalizeMobile } from '@/lib/mobile';
 import { AllData, DbRecord, TableChanges, TableName } from '@/lib/tables';
 import { Consumer, Installation, SiteSurvey, User, Village } from '@/types';
@@ -236,6 +238,27 @@ export const applyChangesAs = async (user: User, changes: TableChanges[]): Promi
     }
   }
 
+  // Only places where the app works (serviceArea.ts). Homes and villages already saved elsewhere
+  // may still be updated as long as their place is not changed.
+  for (const c of allowed) {
+    if (c.table !== 'consumers' && c.table !== 'villages') continue;
+    const before = await existing(c.table, c.upserts.map((r) => r.id));
+    const finder = c.table === 'villages' ? await loadPlaceFinder() : null;
+    c.upserts = c.upserts.filter((r) => {
+      const old = before.get(r.id);
+      if (c.table === 'consumers') {
+        const moved = !old || ['state', 'district', 'mandal'].some((f) => (old[f] ?? '') !== (r[f] ?? ''));
+        if (!moved || isAllowedPlace(r as { state?: string; district?: string; mandal?: string })) return true;
+      } else {
+        const moved = !old || old.latitude !== r.latitude || old.longitude !== r.longitude;
+        const point = { latitude: Number(r.latitude), longitude: Number(r.longitude) };
+        if (!moved || (Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && finder!.inServiceArea(point))) return true;
+      }
+      refused.push({ table: c.table, id: r.id, reason: OUTSIDE_AREA });
+      return false;
+    });
+  }
+
   // Never bring back a deleted record: a phone that kept an old copy may send it again.
   // Left out quietly: the phone then loads the current data and the old copy goes away.
   for (const c of allowed) {
@@ -270,6 +293,8 @@ export const photoUploadProblem = async (user: User, folder: string, consumerNum
   if (user.role !== 'Installer' || (folder !== 'surveys' && folder !== 'installations')) return null;
   const rows = (await sql.query(`select data from consumers where consumer_number = $1`, [consumerNumber])) as { data: Consumer }[];
   if (rows[0]?.data.assignedInstallerId !== user.id) return 'This home is not assigned to you';
+  // Every work photo must be taken where the app works, whatever else is switched off
+  if (!(await loadPlaceFinder()).inServiceArea(fix)) return `Photo taken outside the work area. ${OUTSIDE_AREA}`;
   // The photo's own location is always checked (photos.ts); this is only "inside your villages"
   if (folder === 'surveys' && !surveyVillageCheck()) return null;
   return outsideVillagesProblem(user, await allVillages(), [fix]);
@@ -366,6 +391,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   if (district.length < 2) return { problem: 'Please choose the district.', field: 'district' };
   if (mandal.length < 2) return { problem: 'Please choose the mandal.', field: 'mandal' };
   if (village.length < 2) return { problem: 'Please choose the village.', field: 'village' };
+  if (!isAllowedPlace({ state, district, mandal })) return { problem: OUTSIDE_AREA, field: 'district' };
   const houseNumber = cleanAddressPart(details.houseNumber);
   if (!houseNumber) return { problem: 'Please type the house number.', field: 'houseNumber' };
   const street = cleanAddressPart(details.street);
@@ -377,6 +403,7 @@ export const takeHomeForSurvey = async (user: User, rawNumber: string, details: 
   if (home) {
     if (home.assignedInstallerId === user.id) return { consumer: home, added: false, alreadyYours: true };
     if (home.assignedInstallerId) return { problem: TAKEN };
+    if (!isAllowedPlace(home)) return { problem: OUTSIDE_AREA };
     if (CLOSED_STATUSES.includes(home.status)) return { problem: 'This home has already been installed. Ask the office if it needs another visit.' };
     const patch = {
       assignedInstallerId: user.id,

@@ -21,7 +21,8 @@ import { noTranslate, useLang } from '@/i18n/LanguageContext';
 import { useApp } from '@/context/AppContext';
 import { isOfficeRole } from '@/lib/access';
 import { Consumer, SiteSurvey, SurveyPhoto } from '@/types';
-import { DEFAULT_STATE, INDIAN_STATES, PlaceTree, loadPlaces, statesWithList } from '@/lib/places';
+import { DEFAULT_STATE, PlaceTree, loadPlaces, statesWithList } from '@/lib/places';
+import { ALLOWED_STATES, OUTSIDE_AREA, allowedPart, isAllowedPlace } from '@/lib/serviceArea';
 import { aadhaarDigits, formatAadhaar, isValidAadhaar } from '@/lib/aadhaar';
 import {
   MAX_EXTRA_PHOTOS,
@@ -587,7 +588,8 @@ const usePlaceTree = (state: string) => {
     loadPlaces(state)
       .then((t) => {
         if (cancelled) return;
-        setTree(t);
+        // Only the districts and mandals where the app works (serviceArea.ts)
+        setTree(t ? allowedPart(state, t) : t);
         setStatus(t ? 'ready' : 'none');
       })
       .catch(() => !cancelled && setStatus('failed'));
@@ -650,7 +652,7 @@ const PlacePicker: React.FC<{ value: PlaceChoice; onChange: (p: PlaceChoice) => 
         <label className="block space-y-1.5">
           {label('State')}
           <select value={p.state} onChange={(e) => onChange({ ...noPlace, state: e.target.value })} className={`${fieldCls} border-slate-300`}>
-            {INDIAN_STATES.map((s) => (
+            {ALLOWED_STATES.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -674,7 +676,6 @@ const PlacePicker: React.FC<{ value: PlaceChoice; onChange: (p: PlaceChoice) => 
                   {d}
                 </option>
               ))}
-              {others}
             </select>
           )}
           {typed('district') && text('district', 'Type the district')}
@@ -701,7 +702,6 @@ const PlacePicker: React.FC<{ value: PlaceChoice; onChange: (p: PlaceChoice) => 
                   {m}
                 </option>
               ))}
-              {others}
             </select>
           )}
           {typed('mandal') && text('mandal', 'Type the mandal')}
@@ -938,6 +938,12 @@ const NewSurvey: React.FC<{
     if (!mobile.trim()) list.push(t('Mobile number'));
     list.push(...answers.filter((m) => !afterBill.includes(m)));
     const field = missing ?? (name.trim() && !isValidPersonName(name) ? 'name' : undefined);
+    // Only where the app works (the server checks this too)
+    if (placeDone && !isAllowedPlace(placeText(place))) {
+      setError({ message: t(OUTSIDE_AREA), field: 'district' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (list.length) {
       setError({
         message:

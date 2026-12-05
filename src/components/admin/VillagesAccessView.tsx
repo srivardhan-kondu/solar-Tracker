@@ -1,5 +1,7 @@
 'use client';
 
+import { loadPlaceFinder } from '@/lib/placeFinder';
+import { OUTSIDE_AREA } from '@/lib/serviceArea';
 import React, { useState } from 'react';
 import { Crosshair, Loader2, MapPin, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
 import { useLang } from '@/i18n/LanguageContext';
@@ -185,7 +187,7 @@ const VillageForm: React.FC<{ village?: Village; onDone: () => void }> = ({ vill
     );
   };
 
-  const save = () => {
+  const save = async () => {
     const la = Number(lat);
     const lo = Number(lng);
     const ra = Math.round(Number(radius));
@@ -200,9 +202,14 @@ const VillageForm: React.FC<{ village?: Village; onDone: () => void }> = ({ vill
     if (!Number.isFinite(ra) || ra < MIN_RADIUS_M || ra > MAX_RADIUS_M) {
       return setError(t('Distance must be between {min} and {max} metres.', { min: MIN_RADIUS_M, max: MAX_RADIUS_M }));
     }
-    // Andhra Pradesh, roughly: outside this the numbers are probably swapped or mistyped
-    const inState = la > 12.5 && la < 19.6 && lo > 76.6 && lo < 84.9;
-    if (!inState && !window.confirm(t('This point is outside Andhra Pradesh. The numbers may be swapped or mistyped. Save anyway?'))) return;
+    // Only where the app works (serviceArea.ts); the server checks this too
+    let inArea: boolean;
+    try {
+      inArea = (await loadPlaceFinder()).inServiceArea({ latitude: la, longitude: lo });
+    } catch {
+      return setError(t('Could not load the map to check this point. Check the internet and try again.'));
+    }
+    if (!inArea) return setError(`${t('This point is outside the work area. The numbers may be swapped or mistyped.')} ${t(OUTSIDE_AREA)}`);
     saveVillage({ id: village?.id, name, mandal, district, latitude: la, longitude: lo, radiusM: ra });
     onDone();
   };

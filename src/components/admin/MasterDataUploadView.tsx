@@ -1,5 +1,6 @@
 'use client';
 
+import { isAllowedPlace } from '@/lib/serviceArea';
 import React, { useState } from 'react';
 import { useLang } from '@/i18n/LanguageContext';
 import { DEFAULT_CAPACITY_KW } from '@/lib/company';
@@ -154,15 +155,27 @@ export const MasterDataUploadView: React.FC = () => {
           skipped.push({ row: rowNo(i), reason: t('Missing {list}', { list: missing.join(', ') }) });
           return;
         }
+        const state = cell(r, 'state');
+        const mandal = cell(r, 'mandal');
+        const district = cell(r, 'district');
+        // Only homes where the app works (serviceArea.ts); the server refuses the rest too
+        if (!isAllowedPlace({ state, district, mandal })) {
+          skipped.push({
+            row: rowNo(i),
+            reason: t('Outside the work area: {place}', { place: [mandal && `${mandal} mandal`, district && `${district} district`, state].filter(Boolean).join(', ') || t('no district given') }),
+          });
+          return;
+        }
         const capacity = Number(cell(r, 'capacityKw', 'Capacity kW', 'Capacity'));
         consumersToInsert.push({
           id: `c_imp_${Date.now()}_${i}`,
           consumerNumber,
           name,
           mobile: cell(r, 'mobile', 'Mobile Number'),
+          ...(state ? { state } : {}),
           village: cell(r, 'village'),
-          mandal: cell(r, 'mandal'),
-          district: cell(r, 'district'),
+          mandal,
+          district,
           division: cell(r, 'division'),
           ula,
           status: 'Assigned',
